@@ -3,12 +3,13 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthActionState } from "@/app/actions/auth";
+import { getSiteOrigin } from "@/lib/site-origin";
 
 export async function requestPasswordResetAction(_previous: AuthActionState, formData: FormData): Promise<AuthActionState> {
   const parsed = z.string().trim().email("Ingresa un correo válido.").safeParse(formData.get("email"));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Correo inválido." };
   const supabase = await createClient();
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const origin = getSiteOrigin();
   const callback = new URL("/auth/callback", origin);
   callback.searchParams.set("next", "/recuperar?mode=update");
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, { redirectTo: callback.toString() });

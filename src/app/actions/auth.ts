@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getSiteOrigin } from "@/lib/site-origin";
 
 export type AuthActionState = { error?: string; message?: string };
 
@@ -37,7 +38,7 @@ export async function signUpAction(_previous: AuthActionState, formData: FormDat
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa tus datos." };
 
   const supabase = await createClient();
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const origin = getSiteOrigin();
   const callback = new URL("/auth/callback", origin);
   const candidate = parsed.data.next ?? "/";
   const nextPath = candidate.startsWith("/") && !candidate.startsWith("//") && !candidate.includes("\\") ? candidate : "/";
