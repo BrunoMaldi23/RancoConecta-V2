@@ -1,0 +1,35 @@
+import Link from "next/link";
+import { moderateProviderAction, moderateReviewAction } from "@/app/actions/sprint3";
+import { DataUnavailable, EmptyState, Notice, PanelNav, SubmitButton, TextAreaField, WorkspaceFrame, WorkspaceHeader, WorkspaceSection, formatDate } from "@/components/workspace/WorkspaceUI";
+import { requireAdmin } from "@/lib/auth/guards";
+
+const states = [["pending", "Pendientes"], ["approved", "Verificados"], ["rejected", "Rechazados"], ["suspended", "Suspendidos"]];
+
+export default async function AdminModerationPage({ searchParams }: { searchParams: Promise<{ estado?: string; error?: string; actualizado?: string }> }) {
+  const [{ supabase }, search] = await Promise.all([requireAdmin(), searchParams]);
+  const selected = states.some(([value]) => value === search.estado) ? search.estado! : "pending";
+  const [providerResult, reviewResult] = await Promise.all([
+    supabase.from("providers").select("*").eq("verification_status", selected).order("created_at", { ascending: false }),
+    supabase.from("reviews").select("*").order("created_at", { ascending: false }).limit(30),
+  ]);
+  const profiles = providerResult.data?.length ? await supabase.from("profiles").select("id, full_name, email").in("id", providerResult.data.map((item) => item.owner_id)) : { data: [], error: null };
+  const profileById = new Map((profiles.data ?? []).map((item) => [item.id, item]));
+  return <WorkspaceFrame width="max-w-[1360px]">
+    <WorkspaceHeader title="Moderación y verificación" description="Revisa las fichas y reseñas con datos enviados por sus autores." />
+    {search.error && <Notice tone="error">No pudimos guardar la decisión. Revisa que estén aplicados los permisos de moderación.</Notice>}{search.actualizado && <Notice tone="success">La moderación quedó registrada.</Notice>}
+    <div className="flex flex-col gap-6 lg:flex-row"><PanelNav kind="admin" /><div className="min-w-0 flex-1 space-y-7">
+      <nav aria-label="Filtros de moderación" className="flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-4">{states.map(([value, label]) => <Link key={value} href={`/admin/moderacion?estado=${value}`} aria-current={selected === value ? "page" : undefined} className={`rounded-full border px-4 py-2 text-sm font-medium ${selected === value ? "border-[#15803D] bg-[#DCFCE7] text-[#14532D]" : "border-[#E2E8F0] text-[#475569] hover:border-[#0F172A]"}`}>{label}</Link>)}</nav>
+      {providerResult.error || profiles.error || reviewResult.error ? <DataUnavailable /> : <WorkspaceSection title={`Proveedores · ${states.find(([value]) => value === selected)?.[1]}`} description="Aprobar publica el sello de verificación. Rechazar o suspender conserva el registro y sus notas.">
+        {!providerResult.data?.length ? <EmptyState title="No hay proveedores en este estado">Las nuevas fichas aparecerán aquí cuando se registren.</EmptyState> : <div className="space-y-4">{providerResult.data.map((provider) => {
+          const profile = profileById.get(provider.owner_id);
+          return <article key={provider.id} className="grid gap-4 rounded-md border border-[#E2E8F0] p-4 xl:grid-cols-[1fr_360px]"><div><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold text-[#0F172A]">{provider.business_name}</h2><p className="mt-1 text-sm text-[#475569]">{profile?.full_name ?? "Sin nombre de perfil"} · {profile?.email ?? "Sin correo"}</p></div><span className="rounded-full bg-[#F8FAFC] px-3 py-1 text-xs text-[#475569]">{provider.verification_status}</span></div><p className="mt-3 line-clamp-3 text-sm leading-6 text-[#475569]">{provider.description}</p><p className="mt-3 text-xs text-[#64748B]">Creado {formatDate(provider.created_at)} · {provider.emits_invoice ? "Emite factura" : "Sin factura declarada"} · {provider.rut_company ?? "Sin RUT de empresa"}</p><Link href={`/proveedor/${provider.slug}`} className="mt-3 inline-flex text-sm font-semibold text-[#15803D] hover:underline">Revisar ficha pública</Link></div>
+            <form action={moderateProviderAction} className="space-y-3 rounded-md bg-[#F8FAFC] p-4"><input type="hidden" name="provider_id" value={provider.id} /><TextAreaField label="Nota administrativa" name="admin_notes" defaultValue={provider.admin_notes ?? ""} rows={2} maxLength={1000} /><div className="flex flex-wrap gap-2"><button name="decision" value="approve" className="rounded-md bg-[#15803D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#166534]">Aprobar</button><button name="decision" value="reject" className="rounded-md border border-[#CBD5E1] px-3 py-2 text-xs font-semibold text-[#475569] hover:bg-white">Rechazar</button><button name="decision" value="suspend" className="rounded-md border border-[#FCA5A5] px-3 py-2 text-xs font-semibold text-[#B91C1C] hover:bg-[#FEF2F2]">Suspender</button></div></form>
+          </article>;
+        })}</div>}
+      </WorkspaceSection>}
+      <WorkspaceSection title="Reseñas" description="Oculta reseñas que incumplan las reglas del sitio. La acción queda en la bitácora de administración.">
+        {!reviewResult.data?.length ? <EmptyState title="No hay reseñas registradas">Las reseñas se mostrarán aquí cuando existan.</EmptyState> : <div className="divide-y divide-[#E2E8F0]">{reviewResult.data.map((review) => <article key={review.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"><div className="max-w-2xl"><div className="flex gap-2 text-sm"><strong className="text-[#0F172A]">{review.rating_overall} / 5</strong><span className="text-xs text-[#64748B]">{formatDate(review.created_at)}</span><span className="text-xs text-[#64748B]">{review.is_visible ? "Visible" : "Oculta"}</span></div><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#475569]">{review.comment}</p></div><form action={moderateReviewAction}><input type="hidden" name="review_id" value={review.id} /><input type="hidden" name="visible" value={String(!review.is_visible)} /><SubmitButton tone="secondary">{review.is_visible ? "Ocultar" : "Mostrar"}</SubmitButton></form></article>)}</div>}
+      </WorkspaceSection>
+    </div></div>
+  </WorkspaceFrame>;
+}

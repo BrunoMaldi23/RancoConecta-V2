@@ -1,0 +1,42 @@
+import Link from "next/link";
+import { BarChart3, BriefcaseBusiness, Eye, FileText, Star } from "lucide-react";
+import { DataUnavailable, Notice, PanelNav, WorkspaceFrame, WorkspaceHeader, WorkspaceSection } from "@/components/workspace/WorkspaceUI";
+import { requireAdmin } from "@/lib/auth/guards";
+
+function Stat({ title, value, icon }: { title: string; value: number | null; icon: "provider" | "quote" | "review" | "event" }) {
+  const Icon = icon === "provider" ? BriefcaseBusiness : icon === "quote" ? FileText : icon === "review" ? Star : Eye;
+  return <article className="rounded-lg border border-[#E2E8F0] bg-white p-5"><div className="flex items-center justify-between gap-4"><p className="text-sm text-[#475569]">{title}</p><Icon size={18} className="text-[#15803D]" /></div><p className="mt-3 text-3xl font-semibold tabular-nums text-[#0F172A]">{value === null ? "—" : value.toLocaleString("es-CL")}</p></article>;
+}
+
+export default async function AdminDashboardPage() {
+  const { supabase } = await requireAdmin();
+  const [active, pending, quotes, reviews, events] = await Promise.all([
+    supabase.from("providers").select("id", { count: "exact", head: true }).eq("is_active", true),
+    supabase.from("providers").select("id", { count: "exact", head: true }).eq("verification_status", "pending"),
+    supabase.from("b2b_quotes").select("id", { count: "exact", head: true }),
+    supabase.from("reviews").select("id", { count: "exact", head: true }),
+    supabase.from("analytics_events").select("id", { count: "exact", head: true }),
+  ]);
+  const failed = [active, pending, quotes, reviews, events].some((result) => result.error);
+  return <WorkspaceFrame width="max-w-[1360px]">
+    <WorkspaceHeader title="Administración" description="Resumen operativo del directorio y accesos a moderación, catálogos y auditoría." />
+    {failed && <DataUnavailable>Algunos contadores están pendientes de los permisos de lectura del Sprint 3. No se reemplazan con datos de ejemplo.</DataUnavailable>}
+    <div className="flex flex-col gap-6 lg:flex-row"><PanelNav kind="admin" /><div className="min-w-0 flex-1 space-y-7">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Métricas globales">
+        <Stat title="Proveedores activos" value={active.error ? null : active.count ?? 0} icon="provider" />
+        <Stat title="Pendientes de verificación" value={pending.error ? null : pending.count ?? 0} icon="provider" />
+        <Stat title="Cotizaciones B2B" value={quotes.error ? null : quotes.count ?? 0} icon="quote" />
+        <Stat title="Reseñas registradas" value={reviews.error ? null : reviews.count ?? 0} icon="review" />
+        <Stat title="Eventos registrados" value={events.error ? null : events.count ?? 0} icon="event" />
+      </div>
+      <WorkspaceSection title="Revisión pendiente" description="La moderación usa el estado de verificación que ya está guardado en cada ficha.">
+        <div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-2xl font-semibold tabular-nums text-[#0F172A]">{pending.error ? "—" : (pending.count ?? 0).toLocaleString("es-CL")}</p><p className="mt-1 text-sm text-[#475569]">proveedores esperan revisión</p></div><Link href="/admin/moderacion?estado=pending" className="rounded-md bg-[#15803D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]">Abrir moderación</Link></div>
+      </WorkspaceSection>
+      <WorkspaceSection title="Catálogos de la cuenca" description="Mantén actualizadas las comunas y categorías que usan el directorio y los formularios.">
+        <div className="grid gap-3 sm:grid-cols-2"><Link href="/admin/ubicaciones" className="rounded-md border border-[#E2E8F0] p-4 hover:border-[#15803D]"><h3 className="font-semibold text-[#0F172A]">Ubicaciones</h3><p className="mt-1 text-sm text-[#475569]">Crear, editar, activar y reordenar comunas.</p></Link><Link href="/admin/categorias" className="rounded-md border border-[#E2E8F0] p-4 hover:border-[#15803D]"><h3 className="font-semibold text-[#0F172A]">Categorías</h3><p className="mt-1 text-sm text-[#475569]">Organizar rubros y servicios locales.</p></Link></div>
+      </WorkspaceSection>
+      <WorkspaceSection title="Auditoría administrativa" description="Consulta las acciones de moderación y cambios de catálogo registrados."><Link href="/admin/auditoria" className="inline-flex items-center gap-2 text-sm font-semibold text-[#15803D] hover:underline"><BarChart3 size={16} /> Ver registros de auditoría</Link></WorkspaceSection>
+      <Notice>Las decisiones administrativas se validan de nuevo en el servidor. Las acciones quedan disponibles solo para perfiles con rol admin.</Notice>
+    </div></div>
+  </WorkspaceFrame>;
+}

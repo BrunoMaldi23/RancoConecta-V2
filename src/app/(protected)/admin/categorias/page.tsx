@@ -1,0 +1,17 @@
+import { FolderPlus } from "lucide-react";
+import { saveCategoryAction } from "@/app/actions/sprint3";
+import { DataUnavailable, Field, Notice, PanelNav, SubmitButton, TextAreaField, WorkspaceFrame, WorkspaceHeader, WorkspaceSection } from "@/components/workspace/WorkspaceUI";
+import { requireAdmin } from "@/lib/auth/guards";
+
+export default async function AdminCategoriesPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string }> }) {
+  const [{ supabase }, search] = await Promise.all([requireAdmin(), searchParams]);
+  const { data: categories, error } = await supabase.from("categories").select("*").order("sort_order");
+  return <WorkspaceFrame width="max-w-[1360px]">
+    <WorkspaceHeader title="Categorías" description="Organiza los rubros para que clientes y proveedores encuentren servicios de la cuenca." />
+    {search.error && <Notice tone="error">No pudimos guardar la categoría. Revisa que el nombre no esté repetido y vuelve a intentarlo.</Notice>}{search.actualizado && <Notice tone="success">La categoría quedó guardada.</Notice>}
+    <div className="flex flex-col gap-6 lg:flex-row"><PanelNav kind="admin" /><div className="min-w-0 flex-1 space-y-7">
+      <WorkspaceSection title="Crear categoría" description="Escribe cada subcategoría en una línea. El nombre genera el slug público."><form action={saveCategoryAction} className="grid grid-cols-1 gap-4 md:grid-cols-2"><Field label="Nombre" name="name" required maxLength={100} /><Field label="Icono Lucide" name="icon_name" defaultValue="Briefcase" maxLength={40} /><TextAreaField label="Descripción" name="description" rows={2} maxLength={500} /><TextAreaField label="Subcategorías · una por línea" name="subcategories" rows={2} maxLength={1000} /><Field label="Orden" name="sort_order" type="number" defaultValue={0} /><label className="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" name="is_active" defaultChecked className="size-4 accent-[#15803D]" />Activa</label><div className="md:col-span-2"><SubmitButton><span className="inline-flex items-center gap-2"><FolderPlus size={16} /> Crear categoría</span></SubmitButton></div></form></WorkspaceSection>
+      <WorkspaceSection title="Catálogo de categorías" description="Editar el orden o desactivar una categoría no elimina las fichas que la referencian.">{error ? <DataUnavailable /> : <div className="divide-y divide-[#E2E8F0]">{categories?.map((item) => <form action={saveCategoryAction} key={item.id} className="grid grid-cols-1 gap-3 py-5 md:grid-cols-2"><input type="hidden" name="id" value={item.id} /><Field label="Nombre" name="name" defaultValue={item.name} required maxLength={100} /><Field label="Icono Lucide" name="icon_name" defaultValue={item.icon_name} maxLength={40} /><TextAreaField label="Descripción" name="description" defaultValue={item.description ?? ""} rows={2} maxLength={500} /><TextAreaField label="Subcategorías · una por línea" name="subcategories" defaultValue={item.subcategories.join("\n")} rows={2} maxLength={1000} /><Field label="Orden" name="sort_order" type="number" defaultValue={item.sort_order} /><label className="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" name="is_active" defaultChecked={item.is_active} className="size-4 accent-[#15803D]" />Activa</label><div className="md:col-span-2"><SubmitButton tone="secondary">Guardar categoría</SubmitButton></div></form>)}</div>}</WorkspaceSection>
+    </div></div>
+  </WorkspaceFrame>;
+}
