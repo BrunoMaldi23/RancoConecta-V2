@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendPaymentReceipt } from "@/lib/email/resend";
+import { cleanEnvValue } from "@/lib/supabase/env";
 import { z } from "zod";
 
 function validSignature(url: URL, signature: string | null, requestId: string | null, secret: string) {
@@ -17,12 +18,12 @@ function validSignature(url: URL, signature: string | null, requestId: string | 
 
 export async function POST(request: Request) {
   const url = new URL(request.url);
-  const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET;
+  const secret = cleanEnvValue(process.env.MERCADOPAGO_WEBHOOK_SECRET);
   if (secret && !validSignature(url, request.headers.get("x-signature"), request.headers.get("x-request-id"), secret)) return NextResponse.json({ error: "Firma inválida." }, { status: 401 });
   const body = await request.json().catch(() => ({})) as { data?: { id?: string }; id?: string; type?: string; action?: string };
   const id = url.searchParams.get("data.id") ?? body.data?.id ?? body.id;
   if (!id || (body.type && body.type !== "payment" && !body.action?.startsWith("payment."))) return NextResponse.json({ received: true });
-  const token = process.env.MERCADOPAGO_ACCESS_TOKEN;
+  const token = cleanEnvValue(process.env.MERCADOPAGO_ACCESS_TOKEN);
   if (!token) return NextResponse.json({ error: "Pasarela no configurada." }, { status: 503 });
   const paymentResponse = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
   if (!paymentResponse.ok) return NextResponse.json({ error: "No se pudo verificar el pago." }, { status: 502 });

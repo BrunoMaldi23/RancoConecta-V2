@@ -1,11 +1,14 @@
+import { cleanEnvValue } from "@/lib/supabase/env";
+
 type Mail = { to: string; subject: string; html: string };
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 
 async function send(mail: Mail): Promise<boolean> {
-  const key = process.env.RESEND_API_KEY;
+  const key = cleanEnvValue(process.env.RESEND_API_KEY);
   if (!key) { if (process.env.NODE_ENV !== "production") console.info("RESEND_API_KEY ausente: correo omitido", mail.subject); return false; }
   try {
-    const response = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL ?? "RancoConecta <avisos@rancoconecta.cl>", to: mail.to, subject: mail.subject, html: mail.html }) });
+    const from = cleanEnvValue(process.env.RESEND_FROM_EMAIL) ?? "RancoConecta <avisos@rancoconecta.cl>";
+    const response = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: mail.to, subject: mail.subject, html: mail.html }) });
     return response.ok;
   } catch { return false; }
 }

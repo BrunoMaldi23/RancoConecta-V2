@@ -2,6 +2,7 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteOrigin } from "@/lib/site-origin";
+import { cleanEnvValue } from "@/lib/supabase/env";
 
 const schema = z.object({
   plan: z.enum(["semestral", "anual"]),
@@ -12,7 +13,7 @@ const schema = z.object({
 });
 
 export async function POST(request: Request) {
-  const token = process.env.MERCADOPAGO_ACCESS_TOKEN;
+  const token = cleanEnvValue(process.env.MERCADOPAGO_ACCESS_TOKEN);
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Datos de pago inválidos." }, { status: 400 });
   const supabase = await createClient();

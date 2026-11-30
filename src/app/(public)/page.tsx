@@ -35,16 +35,16 @@ function filterHref(search: SearchValues, changes: Record<string, string | null>
 
 function ProviderCard({ provider, location, category, photoUrl, initiallySaved, returnPath, eagerImage }: { provider: Provider; location?: Location; category?: Category; photoUrl?: string; initiallySaved: boolean; returnPath: string; eagerImage: boolean }) {
   return <article className="group min-w-0 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white transition-shadow hover:shadow-[0_8px_26px_rgba(15,23,42,0.09)]">
-    <div className="relative"><Link prefetch={false} href={`/proveedor/${provider.slug}`} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#15803D]">
-      <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
+    <div className="relative min-w-0"><Link prefetch={false} href={`/proveedor/${provider.slug}`} className="block min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#15803D]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
         <SafeProviderImage key={photoUrl ?? "no-photo"} src={photoUrl} alt={provider.business_name} categoryIcon={category?.icon_name} eager={eagerImage} />
         {provider.is_verified && <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14532D] shadow-sm"><Check size={13} strokeWidth={2.5} /> Verificado</span>}
       </div>
-      <div className="p-4">
-        <div className="flex items-start justify-between gap-2"><h2 className="line-clamp-1 font-semibold text-[#0F172A]">{provider.business_name}</h2><span className="flex shrink-0 items-center gap-1 text-sm font-medium text-[#0F172A]"><Star size={15} fill="#D97706" stroke="#D97706" />{provider.rating_avg.toFixed(1)}</span></div>
-        <p className="mt-1 line-clamp-1 text-sm text-[#475569]">{category?.name ?? "Servicio local"}</p>
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-[#475569]"><MapPin size={14} />{location?.name ?? "Cuenca del Ranco"}{provider.emits_invoice && <><span aria-hidden="true">·</span><FileText size={13} /><span>Emite factura</span></>}</p>
-        <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-5 text-[#475569]">{provider.description || "Conoce los servicios y la experiencia de este proveedor local."}</p>
+      <div className="min-w-0 p-4">
+        <div className="flex min-w-0 items-start justify-between gap-2"><h2 className="line-clamp-1 min-w-0 flex-1 break-all font-semibold text-[#0F172A]">{provider.business_name}</h2><span className="flex shrink-0 items-center gap-1 text-sm font-medium text-[#0F172A]"><Star size={15} fill="#D97706" stroke="#D97706" />{provider.rating_avg.toFixed(1)}</span></div>
+        <p className="mt-1 line-clamp-1 break-all text-sm text-[#475569]">{category?.name ?? "Servicio local"}</p>
+        <p className="mt-3 flex min-w-0 items-center gap-1.5 text-xs text-[#475569]"><MapPin size={14} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{location?.name ?? "Cuenca del Ranco"}</span>{provider.emits_invoice && <><span aria-hidden="true" className="shrink-0">·</span><FileText size={13} className="shrink-0" /><span className="shrink-0">Emite factura</span></>}</p>
+        <p className="mt-3 line-clamp-2 min-h-10 break-words text-sm leading-5 text-[#475569]">{provider.description || "Conoce los servicios y la experiencia de este proveedor local."}</p>
       </div>
     </Link><div className="absolute right-3 top-3"><SaveProviderButton providerId={provider.id} initiallySaved={initiallySaved} returnPath={returnPath} /></div></div>
   </article>;
@@ -157,7 +157,7 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
 }
 
 function CatalogLoading() {
-  return <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-8 md:px-8 xl:px-10" aria-label="Cargando directorio"><div className="h-12 animate-pulse rounded-lg bg-[#F8FAFC]" /><div className="mt-8 h-8 w-72 max-w-full animate-pulse rounded bg-[#F8FAFC]" /><div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((item) => <div key={item} className="overflow-hidden rounded-xl border border-[#E2E8F0]"><div className="aspect-[1.48] animate-pulse bg-[#F8FAFC]" /><div className="space-y-3 p-4"><div className="h-4 w-3/4 animate-pulse rounded bg-[#F8FAFC]" /><div className="h-3 w-1/2 animate-pulse rounded bg-[#F8FAFC]" /></div></div>)}</div></main>;
+  return <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-8 md:px-8 xl:px-10" aria-label="Cargando directorio"><div className="h-12 animate-pulse rounded-lg bg-[#F8FAFC]" /><div className="mt-8 h-8 w-72 max-w-full animate-pulse rounded bg-[#F8FAFC]" /><div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">{[0, 1, 2, 3].map((item) => <div key={item} className="overflow-hidden rounded-xl border border-[#E2E8F0]"><div className="aspect-[4/3] animate-pulse bg-[#F8FAFC]" /><div className="space-y-3 p-4"><div className="h-4 w-3/4 animate-pulse rounded bg-[#F8FAFC]" /><div className="h-3 w-1/2 animate-pulse rounded bg-[#F8FAFC]" /></div></div>)}</div></main>;
 }
 
 export default function CatalogPage(props: { searchParams: Promise<SearchValues> }) {
