@@ -9,7 +9,7 @@ export async function requireUser() {
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("id, full_name, email, phone_whatsapp, role, notification_prefs")
+    .select("id, full_name, email, phone_whatsapp, avatar_url, role, notification_prefs")
     .eq("id", user.id)
     .maybeSingle();
 

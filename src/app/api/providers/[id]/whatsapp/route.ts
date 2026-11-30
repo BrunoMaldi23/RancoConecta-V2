@@ -9,5 +9,6 @@ export async function GET(_request: NextRequest, context: RouteContext<"/api/pro
   await supabase.from("analytics_events").insert({ provider_id: id, event_type: "whatsapp_click" });
   let phone = provider.phone_whatsapp.replace(/\D/g, "");
   if (!phone.startsWith("56")) phone = phone.startsWith("9") ? `56${phone}` : phone;
-  return NextResponse.redirect(`https://wa.me/${phone}?text=${encodeURIComponent("Hola, encontré tu ficha en RancoConecta y quisiera consultar por tus servicios.")}`);
+  const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent("Hola, encontré tu ficha en RancoConecta y quisiera consultar por tus servicios.")}`;
+  return NextResponse.redirect(whatsappUrl, 302);
 }

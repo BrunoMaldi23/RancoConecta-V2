@@ -3,6 +3,8 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { FormActionState } from "@/app/actions/providers";
+import { sendNewQuote } from "@/lib/email/resend";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const quoteSchema = z.object({
   provider_id: z.string().uuid(),
@@ -39,6 +41,14 @@ export async function requestQuoteAction(_previous: FormActionState, formData: F
   });
   if (error) return { error: "No pudimos enviar la solicitud. Inténtalo de nuevo." };
   await supabase.from("analytics_events").insert({ provider_id: provider.id, event_type: "quote_sent" });
+  const { data: owner } = await supabase.from("providers").select("owner_id, business_name").eq("id", provider.id).maybeSingle();
+  if (owner) {
+    try {
+      const admin = createAdminClient();
+      const { data: target } = await admin.from("profiles").select("email").eq("id", owner.owner_id).maybeSingle();
+      if (target?.email) await sendNewQuote(target.email, owner.business_name);
+    } catch { /* email transaccional opcional hasta configurar Resend y service role */ }
+  }
   return { message: "Solicitud enviada. El proveedor podrá contactarte con una respuesta." };
 }
 

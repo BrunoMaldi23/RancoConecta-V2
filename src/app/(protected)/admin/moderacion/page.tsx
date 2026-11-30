@@ -5,20 +5,21 @@ import { requireAdmin } from "@/lib/auth/guards";
 
 const states = [["pending", "Pendientes"], ["approved", "Verificados"], ["rejected", "Rechazados"], ["suspended", "Suspendidos"]];
 
-export default async function AdminModerationPage({ searchParams }: { searchParams: Promise<{ estado?: string; error?: string; actualizado?: string }> }) {
+export default async function AdminModerationPage({ searchParams }: { searchParams: Promise<{ estado?: string; q?: string; error?: string; actualizado?: string }> }) {
   const [{ supabase }, search] = await Promise.all([requireAdmin(), searchParams]);
   const selected = states.some(([value]) => value === search.estado) ? search.estado! : "pending";
-  const [providerResult, reviewResult] = await Promise.all([
-    supabase.from("providers").select("*").eq("verification_status", selected).order("created_at", { ascending: false }),
-    supabase.from("reviews").select("*").order("created_at", { ascending: false }).limit(30),
-  ]);
+  const query = search.q?.trim() ?? "";
+  let providerQuery = supabase.from("providers").select("*").eq("verification_status", selected).order("created_at", { ascending: false });
+  if (query) providerQuery = providerQuery.ilike("business_name", `%${query.replace(/[%_]/g, "\\$&")}%`);
+  const [providerResult, reviewResult] = await Promise.all([providerQuery, supabase.from("reviews").select("*").order("created_at", { ascending: false }).limit(30)]);
   const profiles = providerResult.data?.length ? await supabase.from("profiles").select("id, full_name, email").in("id", providerResult.data.map((item) => item.owner_id)) : { data: [], error: null };
   const profileById = new Map((profiles.data ?? []).map((item) => [item.id, item]));
   return <WorkspaceFrame width="max-w-[1360px]">
     <WorkspaceHeader title="Moderación y verificación" description="Revisa las fichas y reseñas con datos enviados por sus autores." />
     {search.error && <Notice tone="error">No pudimos guardar la decisión. Revisa que estén aplicados los permisos de moderación.</Notice>}{search.actualizado && <Notice tone="success">La moderación quedó registrada.</Notice>}
     <div className="flex flex-col gap-6 lg:flex-row"><PanelNav kind="admin" /><div className="min-w-0 flex-1 space-y-7">
-      <nav aria-label="Filtros de moderación" className="flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-4">{states.map(([value, label]) => <Link key={value} href={`/admin/moderacion?estado=${value}`} aria-current={selected === value ? "page" : undefined} className={`rounded-full border px-4 py-2 text-sm font-medium ${selected === value ? "border-[#15803D] bg-[#DCFCE7] text-[#14532D]" : "border-[#E2E8F0] text-[#475569] hover:border-[#0F172A]"}`}>{label}</Link>)}</nav>
+      <form className="flex flex-wrap gap-2" action="/admin/moderacion"><input type="hidden" name="estado" value={selected} /><label className="sr-only" htmlFor="moderation-q">Buscar proveedor</label><input id="moderation-q" name="q" defaultValue={query} placeholder="Buscar negocio" className="min-w-0 flex-1 rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm sm:max-w-sm" /><button className="rounded-lg bg-[#15803D] px-4 py-2 text-sm font-semibold text-white">Buscar</button></form>
+      <nav aria-label="Filtros de moderación" className="flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-4">{states.map(([value, label]) => <Link key={value} href={`/admin/moderacion?estado=${value}${query ? `&q=${encodeURIComponent(query)}` : ""}`} aria-current={selected === value ? "page" : undefined} className={`rounded-full border px-4 py-2 text-sm font-medium ${selected === value ? "border-[#15803D] bg-[#DCFCE7] text-[#14532D]" : "border-[#E2E8F0] text-[#475569] hover:border-[#0F172A]"}`}>{label}</Link>)}</nav>
       {providerResult.error || profiles.error || reviewResult.error ? <DataUnavailable /> : <WorkspaceSection title={`Proveedores · ${states.find(([value]) => value === selected)?.[1]}`} description="Aprobar publica el sello de verificación. Rechazar o suspender conserva el registro y sus notas.">
         {!providerResult.data?.length ? <EmptyState title="No hay proveedores en este estado">Las nuevas fichas aparecerán aquí cuando se registren.</EmptyState> : <div className="space-y-4">{providerResult.data.map((provider) => {
           const profile = profileById.get(provider.owner_id);

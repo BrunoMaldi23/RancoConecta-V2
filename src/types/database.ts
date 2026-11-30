@@ -11,10 +11,10 @@ type FK<Col extends string, Target extends string, TargetCol extends string = "i
   foreignKeyName: Name; columns: [Col]; isOneToOne: false; referencedRelation: Target; referencedColumns: [TargetCol];
 };
 
-type Profile = { id: string; full_name: string; email: string; phone_whatsapp: string | null; role: string; notification_prefs: Json; terms_accepted_at: string | null; privacy_accepted_at: string | null; created_at: string; updated_at: string };
+type Profile = { id: string; full_name: string; email: string; phone_whatsapp: string | null; avatar_url: string | null; role: string; notification_prefs: Json; terms_accepted_at: string | null; privacy_accepted_at: string | null; created_at: string; updated_at: string };
 type Location = { id: string; name: string; slug: string; zone: string; sort_order: number; is_active: boolean; created_at: string };
 type Category = { id: string; name: string; slug: string; description: string | null; icon_name: string; subcategories: string[]; sort_order: number; is_active: boolean; created_at: string };
-type Provider = { id: string; owner_id: string; business_name: string; slug: string; category_id: string; main_location_id: string; coverage_location_ids: string[]; description: string; years_experience: number; phone_whatsapp: string; rut_company: string | null; emits_invoice: boolean; is_verified: boolean; verification_status: string; admin_notes: string | null; plan_tier: string; plan_expires_at: string | null; rating_avg: number; reviews_count: number; profile_completion: number; is_active: boolean; created_at: string; updated_at: string };
+type Provider = { id: string; owner_id: string; business_name: string; slug: string; category_id: string; main_location_id: string; coverage_location_ids: string[]; description: string; years_experience: number; phone_whatsapp: string; rut_company: string | null; emits_invoice: boolean; is_verified: boolean; verification_status: string; admin_notes: string | null; plan_tier: string; plan_expires_at: string | null; subscription_status: string; subscription_expires_at: string | null; billing_rut: string | null; billing_business_name: string | null; billing_giro: string | null; billing_address: string | null; rating_avg: number; reviews_count: number; profile_completion: number; is_active: boolean; created_at: string; updated_at: string };
 type ProviderPhoto = { id: string; provider_id: string; storage_path: string; caption: string | null; is_cover: boolean; sort_order: number; created_at: string };
 type ProviderService = { id: string; provider_id: string; title: string; description: string | null; pricing_type: string; reference_price: number | null; is_active: boolean; sort_order: number; created_at: string };
 type B2BQuote = { id: string; provider_id: string; requester_id: string | null; client_type: string; company_or_name: string; requester_email: string; requester_phone: string; location_id: string | null; urgency: string; requires_invoice: boolean; details: string; status: string; created_at: string; updated_at: string };
@@ -39,11 +39,14 @@ export type Database = {
       saved_providers: Table<SavedProvider, "user_id" | "provider_id", [FK<"user_id", "profiles", "id", "saved_providers_user_id_fkey">, FK<"provider_id", "providers", "id", "saved_providers_provider_id_fkey">]>;
       notifications: Table<Notification, "user_id" | "title" | "body", [FK<"user_id", "profiles", "id", "notifications_user_id_fkey">]>;
       subscriptions: Table<Subscription, "provider_id" | "plan_tier" | "amount_clp" | "payment_provider", [FK<"provider_id", "providers", "id", "subscriptions_provider_id_fkey">]>;
+      subscription_payments: Table<{ id: string; provider_id: string; user_id: string; mp_payment_id: string | null; preference_id: string | null; plan_type: string; amount_clp: number; status: string; billing_rut: string | null; billing_business_name: string | null; billing_giro: string | null; billing_address: string | null; created_at: string; paid_at: string | null }, "provider_id" | "user_id" | "plan_type" | "amount_clp" | "status">;
       analytics_events: Table<AnalyticsEvent, "event_type", [FK<"provider_id", "providers", "id", "analytics_events_provider_id_fkey">]>;
       admin_audit_logs: Table<AdminAuditLog, "action" | "entity_type">;
     };
     Views: Record<string, never>;
     Functions: {
+      activate_marketplace_payment: { Args: { p_payment_id: string; p_provider_id: string; p_user_id: string; p_plan_type: string; p_amount_clp: number; p_preference_id: string | null; p_paid_at: string; p_billing_rut: string | null; p_billing_business_name: string | null; p_billing_giro: string | null; p_billing_address: string | null }; Returns: boolean };
+      approve_launch_activation: { Args: { p_request_id: string }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       mark_profile_as_provider: { Args: Record<PropertyKey, never>; Returns: undefined };
     };

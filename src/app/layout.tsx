@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Footer } from "@/components/layout/Footer";
 import { NavbarData } from "@/components/layout/NavbarData";
+import { getSiteOrigin } from "@/lib/site-origin";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -14,6 +15,28 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "RancoConecta | Servicios y proveedores de la cuenca",
   description: "Encuentra comercios, oficios y servicios locales en la cuenca del Lago Ranco.",
+  metadataBase: new URL(getSiteOrigin()),
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", sizes: "96x96", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  openGraph: {
+    type: "website",
+    locale: "es_CL",
+    siteName: "RancoConecta",
+    title: "RancoConecta | Servicios y proveedores de la cuenca",
+    description: "Encuentra comercios, oficios y servicios locales en la cuenca del Lago Ranco.",
+    images: [{ url: "/brand/logo-rancoconecta.png", width: 1024, height: 768, alt: "RancoConecta" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "RancoConecta",
+    description: "Servicios y proveedores de la cuenca del Lago Ranco.",
+    images: [{ url: "/brand/logo-rancoconecta.png", alt: "RancoConecta" }],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

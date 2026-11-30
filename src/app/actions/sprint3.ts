@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formString, requireAdmin, requireUser, uniqueStrings } from "@/lib/auth/guards";
+import { sendQuoteUpdate, sendReviewReply, sendVerificationNotice } from "@/lib/email/resend";
 
 const uuid = z.string().uuid();
 const profilePath = "/cuenta";
@@ -23,7 +24,7 @@ async function recordAdminAction(session: Awaited<ReturnType<typeof requireAdmin
 
 async function ownProvider() {
   const session = await requireUser();
-  const { data: provider } = await session.supabase.from("providers").select("id, owner_id").eq("owner_id", session.user.id).maybeSingle();
+  const { data: provider } = await session.supabase.from("providers").select("id, owner_id, business_name").eq("owner_id", session.user.id).maybeSingle();
   if (!provider) redirect("/registro-proveedor");
   return { ...session, provider };
 }
@@ -235,8 +236,10 @@ export async function updateQuoteStatusAction(formData: FormData) {
   const session = await ownProvider();
   const parsed = z.object({ id: uuid, status: z.enum(["new", "in_progress", "answered", "closed"]) }).safeParse({ id: formString(formData, "quote_id"), status: formString(formData, "status") });
   if (!parsed.success) redirect(`${providerPath}?error=quote#cotizaciones`);
+  const { data: quote } = await session.supabase.from("b2b_quotes").select("requester_email").eq("id", parsed.data.id).eq("provider_id", session.provider.id).maybeSingle();
   const { error } = await session.supabase.from("b2b_quotes").update({ status: parsed.data.status, updated_at: new Date().toISOString() }).eq("id", parsed.data.id).eq("provider_id", session.provider.id);
   if (error) redirect(`${providerPath}?error=quote#cotizaciones`);
+  if (quote?.requester_email) await sendQuoteUpdate(quote.requester_email, session.provider.business_name, parsed.data.status);
   revalidatePath(providerPath);
   redirect(`${providerPath}?actualizado=cotizacion#cotizaciones`);
 }
@@ -245,41 +248,12 @@ export async function replyToReviewAction(formData: FormData) {
   const session = await ownProvider();
   const parsed = z.object({ id: uuid, provider_reply: z.string().trim().min(2).max(1200) }).safeParse({ id: formString(formData, "review_id"), provider_reply: formString(formData, "provider_reply") });
   if (!parsed.success) redirect(`${providerPath}?error=review#resenas`);
+  const { data: review } = await session.supabase.from("reviews").select("author_id").eq("id", parsed.data.id).eq("provider_id", session.provider.id).maybeSingle();
   const { error } = await session.supabase.from("reviews").update({ provider_reply: parsed.data.provider_reply }).eq("id", parsed.data.id).eq("provider_id", session.provider.id);
   if (error) redirect(`${providerPath}?error=review#resenas`);
+  if (review) { try { const admin = createAdminClient(); const { data: author } = await admin.from("profiles").select("email").eq("id", review.author_id).maybeSingle(); if (author?.email) await sendReviewReply(author.email, session.provider.business_name); } catch { /* correo opcional */ } }
   revalidatePath(providerPath);
   redirect(`${providerPath}?actualizado=resena#resenas`);
-}
-
-function validRut(value: string) {
-  const normalized = value.replace(/[.\s]/g, "").toUpperCase();
-  const match = normalized.match(/^(\d{7,8})-?([\dK])$/);
-  if (!match) return false;
-  const sum = match[1].split("").reverse().reduce((total, digit, index) => total + Number(digit) * (index % 6 + 2), 0);
-  const remainder = 11 - sum % 11;
-  return (remainder === 11 ? "0" : remainder === 10 ? "K" : String(remainder)) === match[2];
-}
-
-export async function requestPlanAction(formData: FormData) {
-  const session = await ownProvider();
-  const parsed = z.object({
-    plan_tier: z.enum(["semiannual", "annual"]),
-    billing_rut: z.string().trim().min(8).max(20).refine(validRut, "Ingresa un RUT válido."),
-    billing_name: z.string().trim().min(2).max(160),
-  }).safeParse({ plan_tier: formString(formData, "plan_tier"), billing_rut: formString(formData, "billing_rut"), billing_name: formString(formData, "billing_name") });
-  if (!parsed.success) redirect("/panel/planes?error=validation");
-  const { data: outstanding, error: readError } = await session.supabase.from("subscriptions").select("id").eq("provider_id", session.provider.id).in("status", ["pending", "active"]).limit(1);
-  if (readError) redirect("/panel/planes?error=connection");
-  if (outstanding?.length) redirect("/panel/planes?solicitud-pendiente=1");
-  const amount = parsed.data.plan_tier === "annual" ? 39000 : 24000;
-  const { error } = await session.supabase.from("subscriptions").insert({
-    provider_id: session.provider.id, plan_tier: parsed.data.plan_tier, amount_clp: amount,
-    payment_provider: "pending", billing_rut: parsed.data.billing_rut, billing_name: parsed.data.billing_name,
-    status: "pending",
-  });
-  if (error) redirect("/panel/planes?error=save");
-  revalidatePath("/panel"); revalidatePath("/panel/planes");
-  redirect("/panel/planes?solicitud-pendiente=1");
 }
 
 export async function moderateProviderAction(formData: FormData) {
@@ -295,6 +269,11 @@ export async function moderateProviderAction(formData: FormData) {
   try { adminClient = createAdminClient(); } catch { redirect("/admin/moderacion?error=service"); }
   const { error } = await adminClient.from("providers").update({ ...values, admin_notes: parsed.data.admin_notes || null, updated_at: new Date().toISOString() }).eq("id", parsed.data.id);
   if (error) redirect("/admin/moderacion?error=save");
+  const { data: provider } = await adminClient.from("providers").select("business_name, owner_id").eq("id", parsed.data.id).maybeSingle();
+  if (provider && parsed.data.decision !== "suspend") {
+    const { data: owner } = await adminClient.from("profiles").select("email").eq("id", provider.owner_id).maybeSingle();
+    if (owner?.email) await sendVerificationNotice(owner.email, provider.business_name, parsed.data.decision === "approve");
+  }
   await recordAdminAction(session, parsed.data.decision, "provider", parsed.data.id);
   revalidatePath("/admin"); revalidatePath("/admin/moderacion"); revalidatePath("/");
   redirect("/admin/moderacion?actualizado=1");
@@ -312,6 +291,19 @@ export async function moderateReviewAction(formData: FormData) {
   await recordAdminAction(session, visible ? "show" : "hide", "review", parsed.data.id);
   revalidatePath("/admin/moderacion"); revalidatePath("/");
   redirect("/admin/moderacion?actualizado=1");
+}
+
+export async function approveLaunchActivationAction(formData: FormData) {
+  const session = await requireAdmin();
+  const requestId = uuid.safeParse(formString(formData, "request_id"));
+  if (!requestId.success) redirect("/admin?launch_payment=invalid");
+  let adminClient: ReturnType<typeof createAdminClient>;
+  try { adminClient = createAdminClient(); } catch { redirect("/admin?launch_payment=service"); }
+  const { data: activated, error } = await adminClient.rpc("approve_launch_activation", { p_request_id: requestId.data });
+  if (error || !activated) redirect("/admin?launch_payment=error");
+  await recordAdminAction(session, "approve", "subscription_payment", requestId.data);
+  revalidatePath("/admin"); revalidatePath("/panel"); revalidatePath("/panel/planes");
+  redirect("/admin?launch_payment=approved");
 }
 
 const locationSchema = z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(2).max(100), zone: z.string().trim().min(2).max(100), sort_order: z.coerce.number().int().min(0).max(10000), is_active: z.boolean() });

@@ -2,41 +2,36 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import Image from "next/image";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Menu, UserRound, X } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { NavbarSearch, type SearchCategory, type SearchLocation, type SearchProvider } from "@/components/layout/NavbarSearch";
-import { signOutAction } from "@/app/actions/auth";
+import { SignOutButton } from "@/components/auth/SignOutButton";
 
 type NavbarProps = {
   locations: SearchLocation[];
   categories: SearchCategory[];
   providers: SearchProvider[];
   initialUserName: string | null;
+  initialAvatarUrl: string | null;
   initialRole: string | null;
   initialIsAuthenticated: boolean;
   initialUnreadCount: number | null;
 };
 
-export function Navbar({ locations, categories, providers, initialUserName, initialRole, initialIsAuthenticated, initialUnreadCount }: NavbarProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const previousPathname = useRef(pathname);
+export function Navbar({ locations, categories, providers, initialUserName, initialAvatarUrl, initialRole, initialIsAuthenticated, initialUnreadCount }: NavbarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const queryString = searchParams.toString();
   const userName = initialUserName;
   const isAuthenticated = initialIsAuthenticated;
   const isAdmin = initialRole === "admin";
   const unreadCount = initialUnreadCount;
   const canRegisterProvider = !isAdmin && (!isAuthenticated || initialRole === "user" || initialRole === "provider");
-
-  useEffect(() => {
-    if (previousPathname.current !== pathname) {
-      previousPathname.current = pathname;
-      // Root layouts persist across soft navigations; refresh role and session data.
-      router.refresh();
-    }
-  }, [pathname, router]);
 
   const adminLinks: [string, string][] = [["Administración", "/admin"], ["Moderación", "/admin/moderacion"], ["Categorías", "/admin/categorias"], ["Ubicaciones", "/admin/ubicaciones"], ["Auditoría", "/admin/auditoria"]];
   const accountLinks: [string, string][] = isAdmin
@@ -49,23 +44,44 @@ export function Navbar({ locations, categories, providers, initialUserName, init
     : [["Explorar servicios", "/"], ...(canRegisterProvider ? [["Registra tu negocio u oficio", "/registro-proveedor"] as [string, string]] : []), ...(isAuthenticated ? [["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"], ["Panel de proveedor", "/panel"]] as [string, string][] : [])];
   const closeMenus = () => { setProfileOpen(false); setDrawerOpen(false); };
 
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => { setProfileOpen(false); setDrawerOpen(false); });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pathname, queryString]);
+
+  useEffect(() => {
+    if (!profileOpen && !drawerOpen) return;
+    const closeOnOutsideMouseDown = (event: MouseEvent) => {
+      if (profileOpen && event.target instanceof Node && !profileMenuRef.current?.contains(event.target)) setProfileOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setProfileOpen(false); setDrawerOpen(false); }
+    };
+    document.addEventListener("mousedown", closeOnOutsideMouseDown);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideMouseDown);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [profileOpen, drawerOpen]);
+
   return <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white">
     <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-3 px-4 md:h-20 md:gap-6 md:px-8 xl:px-10">
-      <BrandLogo className="shrink-0 gap-2 text-[16px] md:text-[20px]" />
+      <BrandLogo priority className="shrink-0" />
       <NavbarSearch variant="desktop" locations={locations} categories={categories} providers={providers} />
       <div className="hidden shrink-0 items-center gap-3 lg:flex">
         {isAdmin ? <Link href="/admin" className="rounded-full bg-[#15803D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#166534]">Administración</Link> : canRegisterProvider && <Link href="/registro-proveedor" className="rounded-full px-3 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] hover:text-[#15803D]">Registra tu negocio</Link>}
-        <div className="relative">
-          <button type="button" aria-label="Menú de usuario" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)} className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] py-1.5 pl-3 pr-2 hover:shadow-sm"><Menu size={19} className="text-[#475569]" /><span className="flex size-7 items-center justify-center rounded-full bg-[#0F172A] text-white"><UserRound size={16} /></span></button>
+        <div ref={profileMenuRef} className="relative">
+          <button type="button" aria-label="Menú de usuario" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)} className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] py-1.5 pl-3 pr-2 hover:shadow-sm"><Menu size={19} className="text-[#475569]" /><span className="relative flex size-7 items-center justify-center overflow-hidden rounded-full bg-[#0F172A] text-white">{initialAvatarUrl ? <Image src={initialAvatarUrl} alt="" fill sizes="28px" unoptimized className="object-cover" /> : <UserRound size={16} />}</span></button>
           {profileOpen && <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-lg">
             <p className="px-3 py-2 text-sm text-[#475569]">{userName ? `Hola, ${userName}` : "Bienvenido a RancoConecta"}</p>
             {accountLinks.map(([label, href]) => <Link key={href} onClick={() => setProfileOpen(false)} href={href} className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium hover:bg-[#F8FAFC] ${isAdmin && href === "/admin" ? "font-semibold text-[#15803D]" : "text-[#0F172A]"}`}>{label}{href === "/notificaciones" && unreadCount !== null && unreadCount > 0 && <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-xs font-semibold text-[#14532D]">{unreadCount}</span>}</Link>)}
             {canRegisterProvider && <Link onClick={() => setProfileOpen(false)} href="/registro-proveedor" className="block rounded-lg px-3 py-2 text-sm font-medium text-[#15803D] hover:bg-[#F8FAFC]">Registra tu negocio</Link>}
-            {isAuthenticated && <form action={signOutAction} className="mt-1 border-t border-[#E2E8F0] pt-1"><button type="submit" className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-[#B91C1C] hover:bg-red-50">Cerrar sesión</button></form>}
+            {isAuthenticated && <div className="mt-1 border-t border-[#E2E8F0] pt-1"><SignOutButton onClick={() => setProfileOpen(false)} className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-[#B91C1C] hover:bg-red-50" /></div>}
           </div>}
         </div>
       </div>
-      <button type="button" aria-label={drawerOpen ? "Cerrar menú" : "Abrir menú"} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(!drawerOpen)} className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white p-1.5 pl-2.5 text-[#0F172A] lg:hidden"><Menu size={18} /><span className="flex size-6 items-center justify-center rounded-full bg-[#15803D] text-[10px] font-semibold text-white">{userName ? userName.slice(0, 1).toUpperCase() : <UserRound size={14} />}</span></button>
+      <button type="button" aria-label={drawerOpen ? "Cerrar menú" : "Abrir menú"} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(!drawerOpen)} className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white p-1.5 pl-2.5 text-[#0F172A] lg:hidden"><Menu size={18} /><span className="relative flex size-6 items-center justify-center overflow-hidden rounded-full bg-[#15803D] text-[10px] font-semibold text-white">{initialAvatarUrl ? <Image src={initialAvatarUrl} alt="" fill sizes="24px" unoptimized className="object-cover" /> : userName ? userName.slice(0, 1).toUpperCase() : <UserRound size={14} />}</span></button>
     </div>
     <NavbarSearch variant="mobile" locations={locations} categories={categories} providers={providers} />
     {drawerOpen && <>
@@ -74,7 +90,7 @@ export function Navbar({ locations, categories, providers, initialUserName, init
         <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-4"><span className="font-semibold">{isAuthenticated ? "Tu cuenta" : "Menú"}</span><button onClick={() => setDrawerOpen(false)} aria-label="Cerrar menú" className="rounded-full p-2 hover:bg-[#F8FAFC]"><X size={20} /></button></div>
         {isAuthenticated ? <div className="mt-5 rounded-xl bg-[#F8FAFC] p-4"><p className="font-semibold text-[#0F172A]">{userName || "Mi cuenta"}</p><p className="mt-1 text-sm text-[#475569]">{isAdmin ? "Cuenta de administración" : "Sesión iniciada"}</p></div> : <div className="mt-5"><p className="text-lg font-semibold">Encuentra servicios locales</p><p className="mt-1 text-sm text-[#475569]">Ingresa o crea tu cuenta para conectar con la cuenca.</p><div className="mt-4 grid grid-cols-2 gap-2"><Link onClick={closeMenus} href="/login" className="rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-center text-sm font-semibold">Iniciar sesión</Link><Link onClick={closeMenus} href="/login?tab=signup" className="rounded-lg bg-[#15803D] px-3 py-2.5 text-center text-sm font-semibold text-white">Crear cuenta</Link></div></div>}
         <nav className="mt-5 flex flex-col">{drawerLinks.map(([label, href]) => <Link key={href} onClick={closeMenus} href={href} className={`flex items-center justify-between border-b border-[#E2E8F0] py-4 text-sm font-medium ${isAdmin && href === "/admin" ? "font-semibold text-[#15803D]" : "text-[#0F172A]"}`}>{label}{href === "/notificaciones" && unreadCount !== null && unreadCount > 0 && <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-xs font-semibold text-[#14532D]">{unreadCount}</span>}</Link>)}</nav>
-        {isAuthenticated && <form action={signOutAction} className="mt-auto border-t border-[#E2E8F0] pt-4"><button type="submit" className="w-full rounded-lg px-3 py-3 text-left text-sm font-semibold text-[#B91C1C] hover:bg-red-50">Cerrar sesión</button></form>}
+        {isAuthenticated && <div className="mt-auto border-t border-[#E2E8F0] pt-4"><SignOutButton onClick={() => setDrawerOpen(false)} className="w-full rounded-lg px-3 py-3 text-left text-sm font-semibold text-[#B91C1C] hover:bg-red-50" /></div>}
       </aside>
     </>}
   </header>;

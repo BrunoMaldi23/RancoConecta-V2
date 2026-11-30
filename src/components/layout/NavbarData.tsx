@@ -9,6 +9,7 @@ export async function NavbarData() {
   let categories: { name: string; slug: string }[] = [];
   let providers: { business_name: string; slug: string; category_name: string; location_name: string }[] = [];
   let initialUserName: string | null = null;
+  let initialAvatarUrl: string | null = null;
   let initialRole: string | null = null;
   let initialIsAuthenticated = false;
   let initialUnreadCount: number | null = 0;
@@ -42,16 +43,17 @@ export async function NavbarData() {
     if (user) {
       initialIsAuthenticated = true;
       const [{ data: profile }, notifications] = await Promise.all([
-        supabase.from("profiles").select("full_name, role").eq("id", user.id).maybeSingle(),
+        supabase.from("profiles").select("full_name, role, avatar_url").eq("id", user.id).maybeSingle(),
         supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("is_read", false),
       ]);
       initialUserName = profile?.full_name?.trim() || user.email || "Mi cuenta";
       initialRole = profile?.role ?? null;
+      initialAvatarUrl = profile?.avatar_url ?? null;
       initialUnreadCount = notifications.error ? null : notifications.count ?? 0;
     }
   } catch {
     // Public pages and the navigation remain available when session data cannot be read.
   }
 
-  return <Navbar locations={locations} categories={categories} providers={providers} initialUserName={initialUserName} initialRole={initialRole} initialIsAuthenticated={initialIsAuthenticated} initialUnreadCount={initialUnreadCount} />;
+  return <Navbar locations={locations} categories={categories} providers={providers} initialUserName={initialUserName} initialAvatarUrl={initialAvatarUrl} initialRole={initialRole} initialIsAuthenticated={initialIsAuthenticated} initialUnreadCount={initialUnreadCount} />;
 }

@@ -2,12 +2,10 @@
 
 import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { signInAction, signUpAction } from "@/app/actions/auth";
 
 export function LoginForm({ nextPath, registered, initialMode }: { nextPath: string; registered: boolean; initialMode: "signin" | "signup" }) {
-  const router = useRouter();
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
   const [showPassword, setShowPassword] = useState(false);
   const [signInState, signIn, signInPending] = useActionState(signInAction, {});
@@ -17,12 +15,9 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
 
   useEffect(() => {
     if (signInState.success && signInState.redirectTo) {
-      // Supabase Set-Cookie is committed with the Server Action response. Refresh the
-      // server tree, then replace the login route so every protected layout sees it.
-      router.refresh();
-      router.replace(signInState.redirectTo);
+      window.location.assign(signInState.redirectTo);
     }
-  }, [router, signInState]);
+  }, [signInState]);
 
   return <main className="flex flex-1 items-center justify-center px-4 py-10 md:px-6 md:py-14">
     <section className="flex w-full max-w-[440px] flex-col gap-6 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-[0_8px_28px_rgba(15,23,42,0.06)] md:p-8">
@@ -40,7 +35,7 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
         <label className="grid gap-1.5 text-sm font-medium text-[#0F172A]">Contraseña<div className="relative"><LockKeyhole size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#475569]" /><input name="password" type={showPassword ? "text" : "password"} autoComplete={mode === "signin" ? "current-password" : "new-password"} required minLength={mode === "signup" ? 8 : 1} maxLength={72} className="w-full rounded-lg border border-[#CBD5E1] py-2.5 pl-10 pr-11 text-sm font-normal focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/20" placeholder={mode === "signin" ? "Ingresa tu contraseña" : "Al menos 8 caracteres"} /><button type="button" aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"} onClick={() => setShowPassword(!showPassword)} className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1.5 text-[#475569] hover:text-[#0F172A]">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>
         {mode === "signin" ? <div className="text-right"><Link href="/recuperar" className="text-sm font-medium text-[#15803D] hover:underline">¿Olvidaste tu contraseña?</Link></div> : <div className="space-y-3 rounded-lg bg-[#F8FAFC] p-3.5 text-sm leading-5 text-[#475569]"><label className="flex items-start gap-2.5"><input type="checkbox" name="terms_accepted" required className="mt-0.5 size-4 rounded border-[#CBD5E1] accent-[#15803D]" /><span>Acepto los <Link href="/terminos" target="_blank" className="font-semibold text-[#15803D] underline">Términos y Condiciones</Link>.</span></label><label className="flex items-start gap-2.5"><input type="checkbox" name="privacy_accepted" required className="mt-0.5 size-4 rounded border-[#CBD5E1] accent-[#15803D]" /><span>He leído y acepto la <Link href="/privacidad" target="_blank" className="font-semibold text-[#15803D] underline">Política de Privacidad</Link>.</span></label><input type="hidden" name="consent_version" value="2026-11" /></div>}
         <input type="hidden" name="next" value={nextPath} />
-        <button type="submit" disabled={pending} className="mt-1 w-full rounded-lg bg-[#15803D] py-3 font-semibold text-white transition-colors hover:bg-[#166534] disabled:cursor-wait disabled:opacity-60">{pending ? "Un momento…" : mode === "signin" ? "Iniciar sesión" : "Crear cuenta"}</button>
+        <button type="submit" disabled={pending} className="mt-1 w-full rounded-lg bg-[#15803D] py-3 font-semibold text-white transition-colors hover:bg-[#166534] disabled:cursor-wait disabled:opacity-60">{pending ? (mode === "signin" ? "Ingresando…" : "Creando cuenta…") : mode === "signin" ? "Iniciar sesión" : "Crear cuenta"}</button>
       </form>
       <p className="text-center text-sm text-[#475569]">{mode === "signin" ? "¿Aún no tienes cuenta? " : "¿Ya tienes cuenta? "}<button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")} className="font-semibold text-[#15803D] hover:underline">{mode === "signin" ? "Regístrate" : "Inicia sesión"}</button></p>
     </section>

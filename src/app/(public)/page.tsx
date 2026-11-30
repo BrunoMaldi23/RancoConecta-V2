@@ -1,13 +1,16 @@
-import Image from "next/image";
 import { Suspense } from "react";
 import Link from "next/link";
-import { BriefcaseBusiness, Check, ChevronDown, FileText, MapPin, Search, Star } from "lucide-react";
+import { Check, ChevronDown, FileText, MapPin, Search, Star } from "lucide-react";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { CategoryCarousel } from "@/components/providers/CategoryCarousel";
 import { SaveProviderButton } from "@/components/providers/SaveProviderButton";
+import { LoadMoreGrid } from "@/components/providers/LoadMoreGrid";
+import { SafeProviderImage } from "@/components/providers/SafeProviderImage";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
+
+export const metadata = { alternates: { canonical: "/" } };
 
 type SearchValues = { [key: string]: string | string[] | undefined };
 type Provider = Database["public"]["Tables"]["providers"]["Row"];
@@ -33,8 +36,8 @@ function filterHref(search: SearchValues, changes: Record<string, string | null>
 function ProviderCard({ provider, location, category, photoUrl, initiallySaved, returnPath, eagerImage }: { provider: Provider; location?: Location; category?: Category; photoUrl?: string; initiallySaved: boolean; returnPath: string; eagerImage: boolean }) {
   return <article className="group min-w-0 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white transition-shadow hover:shadow-[0_8px_26px_rgba(15,23,42,0.09)]">
     <div className="relative"><Link prefetch={false} href={`/proveedor/${provider.slug}`} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#15803D]">
-      <div className="relative aspect-[1.48] overflow-hidden bg-[#F1F5F9]">
-        {photoUrl ? <Image src={photoUrl} alt={provider.business_name} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" loading={eagerImage ? "eager" : "lazy"} unoptimized className="object-cover transition-transform duration-300 group-hover:scale-[1.025]" /> : <div className="flex size-full items-center justify-center bg-gradient-to-br from-[#F8FAFC] to-[#E2E8F0] text-[#15803D]"><BriefcaseBusiness size={36} strokeWidth={1.35} /></div>}
+      <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
+        <SafeProviderImage key={photoUrl ?? "no-photo"} src={photoUrl} alt={provider.business_name} categoryIcon={category?.icon_name} eager={eagerImage} />
         {provider.is_verified && <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14532D] shadow-sm"><Check size={13} strokeWidth={2.5} /> Verificado</span>}
       </div>
       <div className="p-4">
@@ -141,17 +144,15 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
         <label className="sr-only" htmlFor="sort">Ordenar proveedores</label><div className="relative hidden sm:block"><select id="sort" defaultValue="relevance" className="appearance-none rounded-full border border-[#E2E8F0] bg-white py-2 pl-4 pr-9 text-sm text-[#0F172A] focus:ring-[#15803D]"><option value="relevance">Relevancia</option></select><ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#475569]" /></div>
       </div>
     </section>
-    {dataError ? <section className="mx-4 my-8 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-5 py-8 text-center md:mx-0"><h2 className="font-semibold text-[#0F172A]">No pudimos cargar el directorio</h2><p className="mt-2 text-sm text-[#475569]">La conexión al catálogo no está disponible. Inténtalo de nuevo más tarde.</p></section> : matched.length === 0 ? <EmptyState filtered={hasFilters} showProviderRegistration={showProviderRegistration} /> : <section aria-label="Resultados de proveedores" className="grid grid-cols-1 items-stretch gap-x-6 gap-y-7 px-4 sm:grid-cols-2 md:px-0 lg:grid-cols-3 xl:grid-cols-4">
-      {matched.map((provider, index) => {
+    {dataError ? <section className="mx-4 my-8 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-5 py-8 text-center md:mx-0"><h2 className="font-semibold text-[#0F172A]">No pudimos cargar el directorio</h2><p className="mt-2 text-sm text-[#475569]">La conexión al catálogo no está disponible. Inténtalo de nuevo más tarde.</p></section> : matched.length === 0 ? <EmptyState filtered={hasFilters} showProviderRegistration={showProviderRegistration} /> : <LoadMoreGrid items={matched.map((provider, index) => {
         const cover = photos.find((photo) => photo.provider_id === provider.id && photo.is_cover) ?? photos.find((photo) => photo.provider_id === provider.id);
         const storageBucket = "portfolio";
-        const storageUrl = cover && config?.url ? `${config.url}/storage/v1/object/public/${encodeURIComponent(storageBucket)}/${cover.storage_path.split("/").map(encodeURIComponent).join("/")}` : undefined;
+        const storageUrl = cover ? (/^https?:\/\//i.test(cover.storage_path) ? cover.storage_path : config?.url ? `${config.url}/storage/v1/object/public/${encodeURIComponent(storageBucket)}/${cover.storage_path.split("/").map(encodeURIComponent).join("/")}` : undefined) : undefined;
         const currentParams = new URLSearchParams();
         for (const [key, value] of Object.entries(search)) { const item = first(value); if (item) currentParams.set(key, item); }
         const returnPath = currentParams.size ? `/?${currentParams.toString()}` : "/";
         return <ProviderCard key={provider.id} provider={provider} location={locationById.get(provider.main_location_id)} category={categoryById.get(provider.category_id)} photoUrl={storageUrl} initiallySaved={savedIds.has(provider.id)} returnPath={returnPath} eagerImage={index === 0} />;
-      })}
-    </section>}
+      })} />}
   </main>;
 }
 

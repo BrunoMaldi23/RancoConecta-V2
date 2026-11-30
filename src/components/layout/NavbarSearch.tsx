@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowUpRight, ChevronDown, MapPin, Search, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, MapPin, Search, X } from "lucide-react";
 
 export type SearchLocation = { name: string; slug: string };
 export type SearchCategory = { name: string; slug: string };
@@ -113,14 +113,14 @@ export function NavbarSearch({ variant, locations, categories, providers }: Prop
   const locationPicker = <div className={`relative shrink-0 ${isDesktop ? "border-l border-[#E2E8F0]" : "border-l border-[#E2E8F0] pl-2"}`}>
     <button type="button" aria-expanded={locationOpen} aria-haspopup="dialog" onClick={() => { setLocationOpen(!locationOpen); setSearchOpen(false); }} className={`flex items-center gap-1.5 text-[#475569] hover:text-[#0F172A] ${isDesktop ? "px-3 text-xs" : "max-w-[112px] pl-2 text-xs"}`}>
       <MapPin size={15} className="shrink-0" />
-      <span className="max-w-24 truncate">{selectedLocation?.name ?? (isDesktop ? "Todos" : "Todos")}</span>
-      <ChevronDown size={14} className="shrink-0" />
+      <span className="max-w-24 truncate">{selectedLocation?.name ?? "Toda la cuenca"}</span>
+      <ChevronDown size={14} className={`shrink-0 transition-transform ${locationOpen ? "rotate-180" : ""}`} />
     </button>
-    {locationOpen && <div role="dialog" aria-label="Elegir sector" className="absolute right-0 top-11 z-[70] w-64 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-xl">
-      {locations.length > 8 && <label className="mb-2 flex items-center gap-2 rounded-lg border border-[#E2E8F0] px-3 py-2 text-sm"><Search size={15} className="text-[#64748B]" /><span className="sr-only">Filtrar localidades</span><input autoFocus value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)} placeholder="Filtrar localidades" className="min-w-0 flex-1 border-0 p-0 text-sm focus:ring-0" /></label>}
+    {locationOpen && <div role="dialog" aria-label="Elegir sector" className="absolute right-0 top-11 z-[70] w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+      {locations.length > 1 && <label className="mb-2 flex items-center gap-2 rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm"><Search size={15} className="text-[#64748B]" /><span className="sr-only">Filtrar localidades</span><input autoFocus value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)} placeholder="Buscar sector" className="min-w-0 flex-1 border-0 p-0 text-sm focus:ring-0" /></label>}
       <div className="max-h-64 overflow-y-auto">
-        <button type="button" onClick={() => chooseLocation("")} className={`w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-[#F8FAFC] ${!location ? "font-semibold text-[#15803D]" : "text-[#0F172A]"}`}>Toda la cuenca del Ranco (Todos)</button>
-        {matchingLocations.map((item) => <button type="button" key={item.slug} onClick={() => chooseLocation(item.slug)} className={`w-full rounded-lg px-3 py-2.5 text-left text-sm hover:bg-[#F8FAFC] ${location === item.slug ? "font-semibold text-[#15803D]" : "text-[#0F172A]"}`}>{item.name}</button>)}
+        <button type="button" onClick={() => chooseLocation("")} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-[#F8FAFC] ${!location ? "bg-[#F0FDF4] font-semibold text-[#15803D]" : "text-[#0F172A]"}`}><MapPin size={15} /><span className="flex-1">Toda la cuenca del Ranco</span>{!location && <Check size={16} className="text-[#15803D]" />}</button>
+        {matchingLocations.map((item) => <button type="button" key={item.slug} onClick={() => chooseLocation(item.slug)} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-[#F8FAFC] ${location === item.slug ? "font-semibold text-[#15803D]" : "text-[#0F172A]"}`}><MapPin size={15} /><span className="flex-1">{item.name}</span>{location === item.slug && <Check size={16} className="text-[#15803D]" />}</button>)}
         {!matchingLocations.length && <p className="px-3 py-2 text-sm text-[#64748B]">No hay sectores coincidentes.</p>}
       </div>
     </div>}

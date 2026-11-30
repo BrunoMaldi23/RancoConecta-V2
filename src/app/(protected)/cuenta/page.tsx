@@ -1,11 +1,13 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Download, ShieldCheck, Trash2 } from "lucide-react";
 import { deleteAccountAction, updateAccountAction } from "@/app/actions/sprint3";
-import { signOutAction } from "@/app/actions/auth";
+import { SignOutButton } from "@/components/auth/SignOutButton";
+import { updateAvatarAction } from "@/app/actions/avatar";
 import { Field, Notice, SubmitButton, WorkspaceFrame, WorkspaceHeader, WorkspaceSection, notificationPrefs } from "@/components/workspace/WorkspaceUI";
 import { requireUser } from "@/lib/auth/guards";
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string }> }) {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string; avatar?: string }> }) {
   const [{ profile }, search] = await Promise.all([requireUser(), searchParams]);
   const prefs = notificationPrefs(profile.notification_prefs);
   const errorText = search.error === "service"
@@ -15,6 +17,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     <WorkspaceHeader title="Cuenta y privacidad" description="Administra tus datos personales, avisos y solicitudes de privacidad." />
     {errorText && <Notice tone="error">{errorText}</Notice>}
     {search.actualizado && <Notice tone="success">Tus datos y preferencias quedaron guardados.</Notice>}
+    {search.avatar === "actualizado" && <Notice tone="success">Tu foto de perfil quedó actualizada.</Notice>}
+    {search.error === "avatar" && <Notice tone="error">No pudimos guardar la imagen. Usa JPG, PNG o WebP de hasta 5 MB.</Notice>}
+    <WorkspaceSection title="Foto de perfil" description="Sube una imagen cuadrada para identificar tu cuenta.">
+      <div className="flex items-center gap-4"><div className="relative size-20 overflow-hidden rounded-full border border-[#E2E8F0] bg-[#F8FAFC]">{profile.avatar_url ? <Image src={profile.avatar_url} alt="Foto de perfil" fill sizes="80px" unoptimized className="object-cover" /> : <div className="flex size-full items-center justify-center text-2xl font-semibold text-[#475569]">{profile.full_name.slice(0, 1).toUpperCase()}</div>}</div><form action={updateAvatarAction} className="flex flex-wrap items-center gap-3"><input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required className="max-w-full text-sm text-[#475569] file:mr-3 file:rounded-md file:border-0 file:bg-[#F8FAFC] file:px-3 file:py-2 file:font-semibold file:text-[#0F172A]" /><button className="rounded-md bg-[#15803D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#166534]">Actualizar foto</button></form></div>
+    </WorkspaceSection>
     <WorkspaceSection title="Datos personales" description="Estos datos se usan para gestionar tu cuenta y facilitar el contacto cuando solicitas una cotización.">
       <form action={updateAccountAction} className="max-w-2xl space-y-5">
         <Field label="Nombre completo" name="full_name" defaultValue={profile.full_name} required maxLength={120} />
@@ -39,7 +46,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       </div>
     </WorkspaceSection>
     <WorkspaceSection title="Sesión" description="Cierra tu sesión en este dispositivo. Para volver a usar RancoConecta tendrás que iniciar sesión nuevamente.">
-      <form action={signOutAction}><button type="submit" className="rounded-md border border-[#FECACA] px-4 py-2.5 text-sm font-semibold text-[#B91C1C] hover:bg-red-50">Cerrar sesión</button></form>
+      <SignOutButton className="rounded-md border border-[#FECACA] px-4 py-2.5 text-sm font-semibold text-[#B91C1C] hover:bg-red-50" />
     </WorkspaceSection>
     <aside className="flex items-start gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm leading-6 text-[#475569]"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-[#15803D]" /><p>RancoConecta gestiona estas solicitudes conforme a la Ley N° 19.628 vigente y considera las modificaciones de la Ley N° 21.719, cuya entrada en vigor fue modificada al 15 de octubre de 2027 por la Ley N° 21.855. Consulta la <Link href="/privacidad" className="font-semibold text-[#15803D] underline">Política de Privacidad</Link>.</p></aside>
   </WorkspaceFrame>;
