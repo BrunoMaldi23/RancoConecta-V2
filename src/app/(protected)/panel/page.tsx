@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { ArrowUpRight, BadgeCheck, Camera, FileText, MessageCircle, Pencil, Star } from "lucide-react";
 import { addProviderServiceAction, deleteProviderPhotoAction, deleteProviderServiceAction, replyToReviewAction, setProviderPhotoCoverAction, updateProviderAction, updateProviderServiceAction, updateQuoteStatusAction, uploadProviderPhotoAction } from "@/app/actions/sprint3";
 import { DataUnavailable, EmptyState, Field, Notice, PanelNav, SubmitButton, TextAreaField, WorkspaceFrame, WorkspaceHeader, WorkspaceSection, formatDate } from "@/components/workspace/WorkspaceUI";
@@ -14,9 +13,16 @@ function metricCount(result: { count: number | null; error: unknown }) { return 
 function metric(label: string, value: number | string | null, detail?: string) { return <article className="rounded-lg border border-[#E2E8F0] bg-white p-5"><p className="text-sm text-[#475569]">{label}</p><p className="mt-2 text-3xl font-semibold tabular-nums text-[#0F172A]">{value ?? "—"}</p>{detail && <p className="mt-1 text-xs text-[#64748B]">{detail}</p>}</article>; }
 
 export default async function ProviderPanelPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string }> }) {
-  const [{ supabase, user }, search] = await Promise.all([requireUser(), searchParams]);
+  const [{ supabase, user, profile }, search] = await Promise.all([requireUser(), searchParams]);
+  if (profile.role === "admin") {
+    return <WorkspaceFrame width="max-w-[1120px]">
+      <WorkspaceHeader title="Panel de administración" description="Esta cuenta tiene acceso administrativo y no necesita una ficha de proveedor." />
+      <Notice>Para revisar el directorio y sus módulos de gestión, usa el panel de administración.</Notice>
+      <Link href="/admin" className="inline-flex items-center gap-2 rounded-md bg-[#15803D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]">Ir a administración <ArrowUpRight size={16} /></Link>
+    </WorkspaceFrame>;
+  }
+
   const { data: provider, error: providerError } = await supabase.from("providers").select("*").eq("owner_id", user.id).maybeSingle();
-  if (!provider && !providerError) redirect("/registro-proveedor");
   const [categories, locations, photos, services, quotes, reviews, subscriptions, viewCount, whatsappCount, quoteCount] = await Promise.all([
     supabase.from("categories").select("*").eq("is_active", true).order("sort_order"),
     supabase.from("locations").select("*").eq("is_active", true).order("sort_order"),
@@ -42,10 +48,10 @@ export default async function ProviderPanelPage({ searchParams }: { searchParams
   const state = search.error ? <Notice tone="error">No pudimos guardar ese cambio. Revisa los datos y vuelve a intentarlo.</Notice> : search.actualizado ? <Notice tone="success">Cambios guardados.</Notice> : null;
 
   return <WorkspaceFrame width="max-w-[1360px]">
-    <WorkspaceHeader title="Panel del proveedor" description={providerData ? `Administra la ficha de ${providerData.business_name}, sus servicios y solicitudes recibidas.` : "Cargando la ficha de tu negocio."} actions={providerData ? <Link href={`/proveedor/${providerData.slug}`} className="inline-flex items-center gap-2 rounded-md border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Ver ficha pública <ArrowUpRight size={16} /></Link> : undefined} />
+    <WorkspaceHeader title="Panel del proveedor" description={providerData ? `Administra la ficha de ${providerData.business_name}, sus servicios y solicitudes recibidas.` : "Consulta el estado de tu ficha de proveedor."} actions={providerData ? <Link href={`/proveedor/${providerData.slug}`} className="inline-flex items-center gap-2 rounded-md border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Ver ficha pública <ArrowUpRight size={16} /></Link> : undefined} />
     {state}
     {dataError ? <DataUnavailable>Algunas secciones no están disponibles. Confirma que la migración de permisos del Sprint 3 esté aplicada.</DataUnavailable> : null}
-    {!providerData ? <EmptyState title="No pudimos cargar tu ficha" href="/registro-proveedor" linkLabel="Revisar registro">No hay una ficha disponible para tu cuenta en este momento.</EmptyState> : <div className="flex flex-col gap-6 lg:flex-row">
+    {!providerData ? <EmptyState title={providerError ? "No pudimos comprobar tu ficha" : "Aún no tienes una ficha de proveedor"} href={!providerError ? "/registro-proveedor" : undefined} linkLabel={!providerError ? "Crear mi ficha" : undefined}>{providerError ? "No se pudo consultar tu ficha ahora. Inténtalo nuevamente más tarde." : "Registra tu negocio u oficio para administrar su información, fotos, servicios y solicitudes desde este panel."}</EmptyState> : <div className="flex flex-col gap-6 lg:flex-row">
       <PanelNav kind="provider" />
       <div className="min-w-0 flex-1 space-y-7">
         <WorkspaceSection id="resumen" title={`Resumen de ${providerData.business_name}`} description="Actividad y estado actual de tu ficha, con datos registrados en RancoConecta.">

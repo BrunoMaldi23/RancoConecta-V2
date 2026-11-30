@@ -1,17 +1,25 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { signInAction, signUpAction } from "@/app/actions/auth";
 
 export function LoginForm({ nextPath, registered, initialMode }: { nextPath: string; registered: boolean; initialMode: "signin" | "signup" }) {
+  const router = useRouter();
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
   const [showPassword, setShowPassword] = useState(false);
   const [signInState, signIn, signInPending] = useActionState(signInAction, {});
   const [signUpState, signUp, signUpPending] = useActionState(signUpAction, {});
   const state = mode === "signin" ? signInState : signUpState;
   const pending = mode === "signin" ? signInPending : signUpPending;
+
+  useEffect(() => {
+    if (signInState.success && signInState.redirectTo) {
+      router.replace(signInState.redirectTo);
+    }
+  }, [router, signInState]);
 
   return <main className="flex flex-1 items-center justify-center px-4 py-10 md:px-6 md:py-14">
     <section className="flex w-full max-w-[440px] flex-col gap-6 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-[0_8px_28px_rgba(15,23,42,0.06)] md:p-8">

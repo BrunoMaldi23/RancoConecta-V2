@@ -1,58 +1,50 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { Menu, Search, UserRound, X } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
-import { createClient } from "@/lib/supabase/client";
 
 type LocationOption = { name: string; slug: string };
+type NavbarProps = {
+  locations: LocationOption[];
+  initialUserName: string | null;
+  initialRole: string | null;
+  initialUnreadCount: number | null;
+};
 
-export function Navbar({ locations }: { locations: LocationOption[] }) {
+export function Navbar({ locations, initialUserName, initialRole, initialUnreadCount }: NavbarProps) {
   const locationOptions = locations;
+  const router = useRouter();
+  const pathname = usePathname();
+  const previousPathname = useRef(pathname);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [userName, setUserName] = useState<string | null>(null);
-  const [role, setRole] = useState<string | null>(null);
-  const [unreadCount, setUnreadCount] = useState<number | null>(null);
+  const userName = initialUserName;
+  const role = initialRole;
+  const unreadCount = initialUnreadCount;
 
   useEffect(() => {
-    try {
-      const supabase = createClient();
-      const refreshSession = async (id?: string, email?: string) => {
-        if (!id) {
-          setUserName(null);
-          setRole(null);
-          setUnreadCount(0);
-          return;
-        }
-        const [{ data: profile }, notificationResult] = await Promise.all([
-          supabase.from("profiles").select("full_name, role").eq("id", id).maybeSingle(),
-          supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", id).eq("is_read", false),
-        ]);
-        setUserName(profile?.full_name || email || "Mi cuenta");
-        setRole(profile?.role ?? null);
-        setUnreadCount(notificationResult.error ? null : notificationResult.count ?? 0);
-      };
-      void supabase.auth.getUser().then(({ data }) => refreshSession(data.user?.id, data.user?.email ?? undefined));
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-        void refreshSession(session?.user.id, session?.user.email ?? undefined);
-      });
-      return () => listener.subscription.unsubscribe();
-    } catch {
-      // Without Supabase configuration the account menu stays in visitor mode.
+    if (previousPathname.current !== pathname) {
+      previousPathname.current = pathname;
+      // Root layouts persist across soft navigations. Refresh server-derived role/session data.
+      router.refresh();
     }
-  }, []);
+  }, [pathname, router]);
 
   const closeDrawer = () => setDrawerOpen(false);
-  const accountLinks: [string, string][] = userName
-    ? [["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"], ["Panel de proveedor", "/panel"], ...(role === "admin" ? [["Administración", "/admin"] as [string, string]] : [])]
-    : [["Iniciar sesión", "/login"], ["Crear cuenta", "/login?tab=signup"]];
-  const drawerLinks: [string, string][] = [
-    ["Explorar servicios", "/"],
-    ["Registra tu negocio u oficio", "/registro-proveedor"],
-    ...(userName ? [["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"], ["Panel de proveedor", "/panel"], ...(role === "admin" ? [["Administración", "/admin"] as [string, string]] : [])] as [string, string][] : []),
-  ];
+  const isAdmin = role === "admin";
+  const canRegisterProvider = !isAdmin && (!userName || role === "user" || role === "provider");
+  const adminLinks: [string, string][] = [["Administración", "/admin"], ["Moderación", "/admin/moderacion"], ["Categorías", "/admin/categorias"], ["Ubicaciones", "/admin/ubicaciones"], ["Auditoría", "/admin/auditoria"]];
+  const accountLinks: [string, string][] = isAdmin
+    ? [...adminLinks, ["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"]]
+    : userName
+      ? [["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"], ["Panel de proveedor", "/panel"]]
+      : [["Iniciar sesión", "/login"], ["Crear cuenta", "/login?tab=signup"]];
+  const drawerLinks: [string, string][] = isAdmin
+    ? [["Explorar servicios", "/"], ...adminLinks, ["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"]]
+    : [["Explorar servicios", "/"], ...(canRegisterProvider ? [["Registra tu negocio u oficio", "/registro-proveedor"] as [string, string]] : []), ...(userName ? [["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"], ["Panel de proveedor", "/panel"]] as [string, string][] : [])];
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white">
@@ -64,10 +56,10 @@ export function Navbar({ locations }: { locations: LocationOption[] }) {
           <button type="submit" aria-label="Buscar servicios" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#15803D] text-white hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2"><Search size={19} /></button>
         </form>
         <div className="hidden shrink-0 items-center gap-3 lg:flex">
-          <Link href="/registro-proveedor" className="rounded-full px-3 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] hover:text-[#15803D]">Registra tu negocio</Link>
+          {isAdmin ? <Link href="/admin" className="rounded-full bg-[#15803D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#166534]">Administración</Link> : canRegisterProvider && <Link href="/registro-proveedor" className="rounded-full px-3 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] hover:text-[#15803D]">Registra tu negocio</Link>}
           <div className="relative">
             <button type="button" aria-label="Menú de usuario" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)} className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] py-1.5 pl-3 pr-2 hover:shadow-sm"><Menu size={19} className="text-[#475569]" /><span className="flex size-7 items-center justify-center rounded-full bg-[#0F172A] text-white"><UserRound size={16} /></span></button>
-            {profileOpen && <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-lg"><p className="px-3 py-2 text-sm text-[#475569]">{userName ? `Hola, ${userName}` : "Bienvenido a RancoConecta"}</p>{accountLinks.map(([label, href]) => <Link key={href} onClick={() => setProfileOpen(false)} href={href} className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium hover:bg-[#F8FAFC]">{label}{href === "/notificaciones" && unreadCount !== null && unreadCount > 0 && <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-xs font-semibold text-[#14532D]">{unreadCount}</span>}</Link>)}<Link href="/registro-proveedor" className="block rounded-lg px-3 py-2 text-sm font-medium text-[#15803D] hover:bg-[#F8FAFC]">Registra tu negocio</Link></div>}
+            {profileOpen && <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-lg"><p className="px-3 py-2 text-sm text-[#475569]">{userName ? `Hola, ${userName}` : "Bienvenido a RancoConecta"}</p>{accountLinks.map(([label, href]) => <Link key={href} onClick={() => setProfileOpen(false)} href={href} className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium hover:bg-[#F8FAFC]">{label}{href === "/notificaciones" && unreadCount !== null && unreadCount > 0 && <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-xs font-semibold text-[#14532D]">{unreadCount}</span>}</Link>)}{canRegisterProvider && <Link href="/registro-proveedor" className="block rounded-lg px-3 py-2 text-sm font-medium text-[#15803D] hover:bg-[#F8FAFC]">Registra tu negocio</Link>}</div>}
           </div>
         </div>
         <button type="button" aria-label={drawerOpen ? "Cerrar menú" : "Abrir menú"} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(!drawerOpen)} className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white p-1.5 pl-2.5 text-[#0F172A] lg:hidden"><Menu size={18} /><span className="flex size-6 items-center justify-center rounded-full bg-[#15803D] text-[10px] font-semibold text-white">{userName ? userName.slice(0, 1).toUpperCase() : <UserRound size={14} />}</span></button>

@@ -1,11 +1,10 @@
 "use server";
 
 import { z } from "zod";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteOrigin } from "@/lib/site-origin";
 
-export type AuthActionState = { error?: string; message?: string };
+export type AuthActionState = { error?: string; message?: string; success?: boolean; redirectTo?: string };
 
 const emailSchema = z.string().trim().email("Ingresa un correo válido.");
 
@@ -19,7 +18,9 @@ export async function signInAction(_previous: AuthActionState, formData: FormDat
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: "No pudimos iniciar sesión. Revisa tu correo y contraseña." };
   const candidate = String(formData.get("next") ?? "/");
-  redirect(candidate.startsWith("/") && !candidate.startsWith("//") && !candidate.includes("\\") ? candidate : "/");
+  const isSafePath = candidate.startsWith("/") && !candidate.startsWith("//") && !candidate.includes("\\");
+  const redirectTo = isSafePath && !candidate.startsWith("/login") ? candidate : "/";
+  return { success: true, redirectTo };
 }
 
 export async function signUpAction(_previous: AuthActionState, formData: FormData): Promise<AuthActionState> {

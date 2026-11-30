@@ -62,12 +62,12 @@ function ProviderCard({ provider, location, category, photoUrl, initiallySaved, 
   </article>;
 }
 
-function EmptyState({ filtered }: { filtered: boolean }) {
+function EmptyState({ filtered, showProviderRegistration }: { filtered: boolean; showProviderRegistration: boolean }) {
   return <section className="mx-auto flex max-w-xl flex-col items-center px-4 py-16 text-center md:py-24" aria-live="polite">
     <div className="flex size-16 items-center justify-center rounded-full bg-[#F8FAFC] text-[#15803D]"><Search size={28} strokeWidth={1.6} /></div>
     <h2 className="mt-5 text-2xl font-semibold tracking-tight text-[#0F172A]">{filtered ? "No encontramos resultados" : "Aún no hay proveedores registrados"}</h2>
-    <p className="mt-2 max-w-md text-sm leading-6 text-[#475569]">{filtered ? "Prueba con otra búsqueda o ajusta los filtros para encontrar servicios en la cuenca." : "Estamos preparando el directorio local. Si ofreces un servicio, puedes crear la primera ficha."}</p>
-    {filtered ? <div className="mt-6 flex flex-wrap justify-center gap-3"><Link href="/" className="rounded-full bg-[#15803D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]">Ver todos los servicios</Link><Link href="/registro-proveedor" className="rounded-full border border-[#E2E8F0] px-5 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Registra tu negocio u oficio</Link></div> : <Link href="/registro-proveedor" className="mt-6 rounded-full bg-[#15803D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]">Registra tu negocio u oficio</Link>}
+    <p className="mt-2 max-w-md text-sm leading-6 text-[#475569]">{filtered ? "Prueba con otra búsqueda o ajusta los filtros para encontrar servicios en la cuenca." : showProviderRegistration ? "Estamos preparando el directorio local. Si ofreces un servicio, puedes crear la primera ficha." : "Estamos preparando el directorio local. Vuelve pronto para explorar los servicios de la cuenca."}</p>
+    {filtered ? <div className="mt-6 flex flex-wrap justify-center gap-3"><Link href="/" className="rounded-full bg-[#15803D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]">Ver todos los servicios</Link>{showProviderRegistration && <Link href="/registro-proveedor" className="rounded-full border border-[#E2E8F0] px-5 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Registra tu negocio u oficio</Link>}</div> : showProviderRegistration && <Link href="/registro-proveedor" className="mt-6 rounded-full bg-[#15803D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]">Registra tu negocio u oficio</Link>}
   </section>;
 }
 
@@ -84,6 +84,7 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
   let providers: Provider[] = [];
   let photos: Photo[] = [];
   let savedIds = new Set<string>();
+  let showProviderRegistration = true;
   let dataError = false;
 
   const config = getSupabasePublicEnv();
@@ -119,7 +120,11 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
       const sessionClient = await createClient();
       const { data: { user } } = await sessionClient.auth.getUser();
       if (user) {
-        const { data: saved, error } = await sessionClient.from("saved_providers").select("provider_id").eq("user_id", user.id);
+        const [{ data: profile }, { data: saved, error }] = await Promise.all([
+          sessionClient.from("profiles").select("role").eq("id", user.id).maybeSingle(),
+          sessionClient.from("saved_providers").select("provider_id").eq("user_id", user.id),
+        ]);
+        showProviderRegistration = profile?.role === "user" || profile?.role === "provider";
         if (!error) savedIds = new Set((saved ?? []).map((item) => item.provider_id));
       }
     } catch {
@@ -148,7 +153,7 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
         <label className="sr-only" htmlFor="sort">Ordenar proveedores</label><div className="relative hidden sm:block"><select id="sort" defaultValue="relevance" className="appearance-none rounded-full border border-[#E2E8F0] bg-white py-2 pl-4 pr-9 text-sm text-[#0F172A] focus:ring-[#15803D]"><option value="relevance">Relevancia</option></select><ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#475569]" /></div>
       </div>
     </section>
-    {dataError ? <section className="mx-4 my-8 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-5 py-8 text-center md:mx-0"><h2 className="font-semibold text-[#0F172A]">No pudimos cargar el directorio</h2><p className="mt-2 text-sm text-[#475569]">La conexión al catálogo no está disponible. Inténtalo de nuevo más tarde.</p></section> : matched.length === 0 ? <EmptyState filtered={hasFilters} /> : <section aria-label="Resultados de proveedores" className="grid grid-cols-1 items-stretch gap-x-6 gap-y-7 px-4 sm:grid-cols-2 md:px-0 lg:grid-cols-3 xl:grid-cols-4">
+    {dataError ? <section className="mx-4 my-8 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-5 py-8 text-center md:mx-0"><h2 className="font-semibold text-[#0F172A]">No pudimos cargar el directorio</h2><p className="mt-2 text-sm text-[#475569]">La conexión al catálogo no está disponible. Inténtalo de nuevo más tarde.</p></section> : matched.length === 0 ? <EmptyState filtered={hasFilters} showProviderRegistration={showProviderRegistration} /> : <section aria-label="Resultados de proveedores" className="grid grid-cols-1 items-stretch gap-x-6 gap-y-7 px-4 sm:grid-cols-2 md:px-0 lg:grid-cols-3 xl:grid-cols-4">
       {matched.map((provider, index) => {
         const cover = photos.find((photo) => photo.provider_id === provider.id && photo.is_cover) ?? photos.find((photo) => photo.provider_id === provider.id);
         const storageBucket = "portfolio";
