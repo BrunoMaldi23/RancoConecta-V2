@@ -1,6 +1,8 @@
 "use server";
 
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteOrigin } from "@/lib/site-origin";
 
@@ -17,10 +19,18 @@ export async function signInAction(_previous: AuthActionState, formData: FormDat
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: "No pudimos iniciar sesión. Revisa tu correo y contraseña." };
+  revalidatePath("/", "layout");
   const candidate = String(formData.get("next") ?? "/");
   const isSafePath = candidate.startsWith("/") && !candidate.startsWith("//") && !candidate.includes("\\");
   const redirectTo = isSafePath && !candidate.startsWith("/login") ? candidate : "/";
   return { success: true, redirectTo };
+}
+
+export async function signOutAction() {
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "local" });
+  revalidatePath("/", "layout");
+  redirect("/login");
 }
 
 export async function signUpAction(_previous: AuthActionState, formData: FormData): Promise<AuthActionState> {

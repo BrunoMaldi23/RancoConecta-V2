@@ -17,6 +17,9 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
 
   useEffect(() => {
     if (signInState.success && signInState.redirectTo) {
+      // Supabase Set-Cookie is committed with the Server Action response. Refresh the
+      // server tree, then replace the login route so every protected layout sees it.
+      router.refresh();
       router.replace(signInState.redirectTo);
     }
   }, [router, signInState]);

@@ -16,8 +16,8 @@ export default async function ProviderPanelPage({ searchParams }: { searchParams
   const [{ supabase, user, profile }, search] = await Promise.all([requireUser(), searchParams]);
   if (profile.role === "admin") {
     return <WorkspaceFrame width="max-w-[1120px]">
-      <WorkspaceHeader title="Panel de administración" description="Esta cuenta tiene acceso administrativo y no necesita una ficha de proveedor." />
-      <Notice>Para revisar el directorio y sus módulos de gestión, usa el panel de administración.</Notice>
+      <WorkspaceHeader title="Panel de administración" description="Tu sesión corresponde a una cuenta de administrador; no necesitas registrar una ficha de proveedor." />
+      <Notice>Este panel de proveedor no aplica a tu cuenta. Accede a los módulos de administración desde el panel correspondiente.</Notice>
       <Link href="/admin" className="inline-flex items-center gap-2 rounded-md bg-[#15803D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]">Ir a administración <ArrowUpRight size={16} /></Link>
     </WorkspaceFrame>;
   }

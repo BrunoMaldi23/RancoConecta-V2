@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Download, ShieldCheck, Trash2 } from "lucide-react";
 import { deleteAccountAction, updateAccountAction } from "@/app/actions/sprint3";
+import { signOutAction } from "@/app/actions/auth";
 import { Field, Notice, SubmitButton, WorkspaceFrame, WorkspaceHeader, WorkspaceSection, notificationPrefs } from "@/components/workspace/WorkspaceUI";
 import { requireUser } from "@/lib/auth/guards";
 
@@ -36,6 +37,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <div className="mt-6 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-5"><div className="flex items-start gap-3"><Trash2 size={19} className="mt-0.5 shrink-0 text-[#B91C1C]" /><div><h3 className="font-semibold text-[#7F1D1D]">Eliminar cuenta y datos asociados</h3><p className="mt-1 max-w-2xl text-sm leading-6 text-[#7F1D1D]">La operación elimina tu cuenta de autenticación y los registros que dependan de ella. Las solicitudes recibidas pueden conservarse sin identificarte cuando la relación de base de datos lo permita. Esta acción es permanente.</p></div></div>
         <form action={deleteAccountAction} className="mt-5 flex flex-col gap-3 sm:max-w-md"><label className="text-sm font-medium text-[#7F1D1D]">Escribe ELIMINAR para confirmar<input className="mt-1.5 w-full rounded-md border border-[#FCA5A5] bg-white px-3.5 py-2.5 text-sm text-[#0F172A]" name="confirmation" required autoComplete="off" /></label><button type="submit" className="inline-flex w-fit items-center justify-center gap-2 rounded-md bg-[#B91C1C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#991B1B]"><Trash2 size={16} /> Eliminar mi cuenta</button></form>
       </div>
+    </WorkspaceSection>
+    <WorkspaceSection title="Sesión" description="Cierra tu sesión en este dispositivo. Para volver a usar RancoConecta tendrás que iniciar sesión nuevamente.">
+      <form action={signOutAction}><button type="submit" className="rounded-md border border-[#FECACA] px-4 py-2.5 text-sm font-semibold text-[#B91C1C] hover:bg-red-50">Cerrar sesión</button></form>
     </WorkspaceSection>
     <aside className="flex items-start gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm leading-6 text-[#475569]"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-[#15803D]" /><p>RancoConecta gestiona estas solicitudes conforme a la Ley N° 19.628 vigente y considera las modificaciones de la Ley N° 21.719, cuya entrada en vigor fue modificada al 15 de octubre de 2027 por la Ley N° 21.855. Consulta la <Link href="/privacidad" className="font-semibold text-[#15803D] underline">Política de Privacidad</Link>.</p></aside>
   </WorkspaceFrame>;

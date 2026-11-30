@@ -1,9 +1,9 @@
 import Image from "next/image";
 import { Suspense } from "react";
 import Link from "next/link";
-import { BriefcaseBusiness, Check, ChevronDown, Compass, Cpu, Droplets, FileText, Hammer, MapPin, Search, SlidersHorizontal, Star, Tractor, Truck, Zap } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { BriefcaseBusiness, Check, ChevronDown, FileText, MapPin, Search, Star } from "lucide-react";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { CategoryCarousel } from "@/components/providers/CategoryCarousel";
 import { SaveProviderButton } from "@/components/providers/SaveProviderButton";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
@@ -14,10 +14,6 @@ type Provider = Database["public"]["Tables"]["providers"]["Row"];
 type Location = Database["public"]["Tables"]["locations"]["Row"];
 type Category = Database["public"]["Tables"]["categories"]["Row"];
 type Photo = Database["public"]["Tables"]["provider_photos"]["Row"];
-
-const icons: Record<string, LucideIcon> = {
-  Hammer, Zap, Droplets, Compass, Tractor, Cpu, Truck, Briefcase: BriefcaseBusiness,
-};
 
 function first(value: string | string[] | undefined) { return Array.isArray(value) ? value[0] : value; }
 function filterHref(search: SearchValues, changes: Record<string, string | null>) {
@@ -32,17 +28,6 @@ function filterHref(search: SearchValues, changes: Record<string, string | null>
   }
   const query = params.toString();
   return query ? `/?${query}` : "/";
-}
-
-function CategoryBar({ categories, selected, search }: { categories: Category[]; selected: string; search: SearchValues }) {
-  return <nav aria-label="Categorías de servicios" className="no-scrollbar flex items-center gap-7 overflow-x-auto border-b border-[#E2E8F0] px-4 py-3.5 md:justify-between md:px-0">
-    <Link href={filterHref(search, { category: null })} aria-current={!selected ? "page" : undefined} className={`flex shrink-0 flex-col items-center gap-1.5 border-b-2 pb-2 text-xs font-medium transition-colors ${!selected ? "border-[#0F172A] text-[#0F172A]" : "border-transparent text-[#475569] hover:border-[#CBD5E1] hover:text-[#0F172A]"}`}><SlidersHorizontal size={22} strokeWidth={1.7} /><span>Todos</span></Link>
-    {categories.map((category) => {
-      const Icon = icons[category.icon_name] ?? BriefcaseBusiness;
-      const active = selected === category.slug;
-      return <Link key={category.id} href={filterHref(search, { category: active ? null : category.slug })} aria-current={active ? "page" : undefined} className={`flex max-w-36 shrink-0 flex-col items-center gap-1.5 border-b-2 pb-2 text-center text-xs font-medium transition-colors ${active ? "border-[#15803D] text-[#15803D]" : "border-transparent text-[#475569] hover:border-[#CBD5E1] hover:text-[#0F172A]"}`}><Icon size={22} strokeWidth={1.7} /><span className="line-clamp-1">{category.name}</span></Link>;
-    })}
-  </nav>;
 }
 
 function ProviderCard({ provider, location, category, photoUrl, initiallySaved, returnPath, eagerImage }: { provider: Provider; location?: Location; category?: Category; photoUrl?: string; initiallySaved: boolean; returnPath: string; eagerImage: boolean }) {
@@ -115,21 +100,24 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
       dataError = true;
     }
 
-    // Session cookies are optional for the public catalog and must not make it fail.
-    try {
-      const sessionClient = await createClient();
-      const { data: { user } } = await sessionClient.auth.getUser();
-      if (user) {
-        const [{ data: profile }, { data: saved, error }] = await Promise.all([
-          sessionClient.from("profiles").select("role").eq("id", user.id).maybeSingle(),
-          sessionClient.from("saved_providers").select("provider_id").eq("user_id", user.id),
-        ]);
-        showProviderRegistration = profile?.role === "user" || profile?.role === "provider";
-        if (!error) savedIds = new Set((saved ?? []).map((item) => item.provider_id));
-      }
-    } catch {
-      // An unavailable or read-only session does not affect public catalog results.
+  }
+
+  // Resolve the current role independently from the public catalog configuration.
+  // For authenticated users, only show the provider CTA after confirming an eligible role.
+  try {
+    const sessionClient = await createClient();
+    const { data: { user } } = await sessionClient.auth.getUser();
+    if (user) {
+      showProviderRegistration = false;
+      const [{ data: profile }, { data: saved, error }] = await Promise.all([
+        sessionClient.from("profiles").select("role").eq("id", user.id).maybeSingle(),
+        sessionClient.from("saved_providers").select("provider_id").eq("user_id", user.id),
+      ]);
+      showProviderRegistration = profile?.role === "user" || profile?.role === "provider";
+      if (!error) savedIds = new Set((saved ?? []).map((item) => item.provider_id));
     }
+  } catch {
+    // An unavailable session does not affect public catalog results or expose the CTA to authenticated users.
   }
 
   const locationById = new Map(locations.map((location) => [location.id, location]));
@@ -144,7 +132,7 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
   });
 
   return <main className="mx-auto w-full max-w-[1360px] flex-1 px-0 pb-12 md:px-8 xl:px-10">
-    <div className="px-4 md:px-0"><CategoryBar categories={categories} selected={categorySlug} search={search} /></div>
+    <CategoryCarousel categories={categories} selected={categorySlug} search={search} />
     <section className="flex flex-col gap-4 px-4 py-5 md:flex-row md:items-center md:justify-between md:px-0 md:py-6">
       <div><h1 className="text-2xl font-semibold tracking-tight text-[#0F172A] md:text-[28px]">Servicios y proveedores de la cuenca</h1><p className="mt-1 text-sm text-[#475569]">{category?.name ? `${category.name} · ` : ""}{location?.name ? `${location.name} · ` : ""}{dataError ? "Directorio local" : `${matched.length} ${matched.length === 1 ? "proveedor" : "proveedores"}`}</p></div>
       <div className="flex flex-wrap items-center gap-2">

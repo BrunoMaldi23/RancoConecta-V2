@@ -1,9 +1,13 @@
 import { Suspense, type ReactNode } from "react";
+import { connection } from "next/server";
 import { requireUser } from "@/lib/auth/guards";
 
 export const instant = false;
 
 async function ProtectedContent({ children }: { children: ReactNode }) {
+  // Supabase Auth validates token expiry with Date.now(). Keep that check
+  // outside prerendering and inside this Suspense boundary.
+  await connection();
   await requireUser();
   return children;
 }
