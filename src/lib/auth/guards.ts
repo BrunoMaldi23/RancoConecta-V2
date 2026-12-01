@@ -2,10 +2,10 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export async function requireUser() {
+export async function requireUser(nextPath?: string) {
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) redirect("/login");
+  if (authError || !user) redirect(nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login");
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")

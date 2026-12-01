@@ -28,7 +28,6 @@ export async function POST(request: Request) {
   const paymentResponse = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
   if (!paymentResponse.ok) return NextResponse.json({ error: "No se pudo verificar el pago." }, { status: 502 });
   const payment = await paymentResponse.json() as { id: number; status: string; external_reference?: string; preference_id?: string; transaction_amount?: number; currency_id?: string; date_approved?: string; metadata?: Record<string, string> };
-  if (payment.status !== "approved") return NextResponse.json({ received: true });
   let reference: unknown;
   try { reference = JSON.parse(payment.external_reference ?? ""); } catch { reference = null; }
   const parsedReference = z.object({ provider_id: z.string().uuid(), user_id: z.string().uuid(), plan_type: z.enum(["semiannual", "annual"]) }).safeParse(reference);
@@ -38,6 +37,15 @@ export async function POST(request: Request) {
   if (payment.currency_id !== "CLP" || payment.transaction_amount !== expectedAmount) return NextResponse.json({ error: "El monto o moneda no coincide con el plan." }, { status: 400 });
   let admin: ReturnType<typeof createAdminClient>;
   try { admin = createAdminClient(); } catch { return NextResponse.json({ error: "Supabase no está configurado." }, { status: 503 }); }
+  if (payment.status !== "approved") {
+    if (payment.preference_id) {
+      const statusUpdate: { status: string; mp_payment_id?: string } = { status: payment.status };
+      if (["rejected", "cancelled"].includes(payment.status)) statusUpdate.mp_payment_id = String(payment.id);
+      const { error: statusError } = await admin.from("subscription_payments").update(statusUpdate).eq("preference_id", payment.preference_id).eq("provider_id", providerId).eq("user_id", userId).in("status", ["pending", "in_process"]);
+      if (statusError) return NextResponse.json({ error: "No se pudo actualizar el estado del pago." }, { status: 500 });
+    }
+    return NextResponse.json({ received: true });
+  }
   const metadata = payment.metadata ?? {};
   const { data: activated, error } = await admin.rpc("activate_marketplace_payment", {
     p_payment_id: String(payment.id), p_provider_id: providerId, p_user_id: userId,
@@ -52,7 +60,7 @@ export async function POST(request: Request) {
       admin.from("providers").select("business_name").eq("id", providerId).maybeSingle(),
       admin.from("profiles").select("email, full_name").eq("id", userId).maybeSingle(),
     ]);
-    if (provider && profile) await sendPaymentReceipt({ to: profile.email, name: profile.full_name, business: provider.business_name, amount: expectedAmount, plan: planTier });
+    if (provider && profile) await sendPaymentReceipt({ to: profile.email, name: profile.full_name, business: provider.business_name, amount: expectedAmount, plan: planTier, paymentId: String(payment.id), paidAt: payment.date_approved ?? new Date().toISOString() });
   }
   return NextResponse.json({ received: true });
 }

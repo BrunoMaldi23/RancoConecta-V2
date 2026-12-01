@@ -16,11 +16,12 @@ type NavbarProps = {
   initialUserName: string | null;
   initialAvatarUrl: string | null;
   initialRole: string | null;
+  initialHasProvider: boolean;
   initialIsAuthenticated: boolean;
   initialUnreadCount: number | null;
 };
 
-export function Navbar({ locations, categories, providers, initialUserName, initialAvatarUrl, initialRole, initialIsAuthenticated, initialUnreadCount }: NavbarProps) {
+export function Navbar({ locations, categories, providers, initialUserName, initialAvatarUrl, initialRole, initialHasProvider, initialIsAuthenticated, initialUnreadCount }: NavbarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -32,16 +33,19 @@ export function Navbar({ locations, categories, providers, initialUserName, init
   const isAdmin = initialRole === "admin";
   const unreadCount = initialUnreadCount;
   const canRegisterProvider = !isAdmin && (!isAuthenticated || initialRole === "user" || initialRole === "provider");
+  const hasProvider = isAuthenticated && initialHasProvider;
+  const providerCtaHref = hasProvider ? "/panel" : "/registro-proveedor";
+  const providerCtaLabel = hasProvider ? "Mi panel" : "Registra tu negocio";
 
   const adminLinks: [string, string][] = [["Administración", "/admin"], ["Moderación", "/admin/moderacion"], ["Categorías", "/admin/categorias"], ["Ubicaciones", "/admin/ubicaciones"], ["Auditoría", "/admin/auditoria"]];
   const accountLinks: [string, string][] = isAdmin
     ? [...adminLinks, ["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"]]
     : isAuthenticated
-      ? [["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"], ["Panel de proveedor", "/panel"]]
+      ? [["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"], ...(hasProvider ? [] : [["Panel de proveedor", "/panel"] as [string, string]])]
       : [["Iniciar sesión", "/login"], ["Crear cuenta", "/login?tab=signup"]];
   const drawerLinks: [string, string][] = isAdmin
     ? [["Explorar servicios", "/"], ...adminLinks, ["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"]]
-    : [["Explorar servicios", "/"], ...(canRegisterProvider ? [["Registra tu negocio u oficio", "/registro-proveedor"] as [string, string]] : []), ...(isAuthenticated ? [["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"], ["Panel de proveedor", "/panel"]] as [string, string][] : [])];
+    : [["Explorar servicios", "/"], ...(canRegisterProvider && !hasProvider ? [["Registra tu negocio u oficio", "/registro-proveedor"] as [string, string]] : []), ...(isAuthenticated ? [["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"], ...(hasProvider ? [] : [["Panel de proveedor", "/panel"] as [string, string]])] as [string, string][] : [])];
   const closeMenus = () => { setProfileOpen(false); setDrawerOpen(false); };
 
   useEffect(() => {
@@ -70,13 +74,13 @@ export function Navbar({ locations, categories, providers, initialUserName, init
       <BrandLogo priority className="shrink-0" />
       <NavbarSearch variant="desktop" locations={locations} categories={categories} providers={providers} />
       <div className="hidden shrink-0 items-center gap-3 lg:flex">
-        {isAdmin ? <Link href="/admin" className="rounded-full bg-[#15803D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#166534]">Administración</Link> : canRegisterProvider && <Link href="/registro-proveedor" className="rounded-full px-3 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] hover:text-[#15803D]">Registra tu negocio</Link>}
+        {isAdmin ? <Link href="/admin" className="rounded-full bg-[#15803D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#166534]">Administración</Link> : canRegisterProvider && <Link href={providerCtaHref} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] hover:text-[#15803D]">{providerCtaLabel}</Link>}
         <div ref={profileMenuRef} className="relative">
           <button type="button" aria-label="Menú de usuario" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)} className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] py-1.5 pl-3 pr-2 hover:shadow-sm"><Menu size={19} className="text-[#475569]" /><span className="relative flex size-7 items-center justify-center overflow-hidden rounded-full bg-[#0F172A] text-white">{initialAvatarUrl ? <Image src={initialAvatarUrl} alt="" fill sizes="28px" unoptimized className="object-cover" /> : <UserRound size={16} />}</span></button>
           {profileOpen && <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-lg">
             <p className="px-3 py-2 text-sm text-[#475569]">{userName ? `Hola, ${userName}` : "Bienvenido a RancoConecta"}</p>
             {accountLinks.map(([label, href]) => <Link key={href} onClick={() => setProfileOpen(false)} href={href} className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium hover:bg-[#F8FAFC] ${isAdmin && href === "/admin" ? "font-semibold text-[#15803D]" : "text-[#0F172A]"}`}>{label}{href === "/notificaciones" && unreadCount !== null && unreadCount > 0 && <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-xs font-semibold text-[#14532D]">{unreadCount}</span>}</Link>)}
-            {canRegisterProvider && <Link onClick={() => setProfileOpen(false)} href="/registro-proveedor" className="block rounded-lg px-3 py-2 text-sm font-medium text-[#15803D] hover:bg-[#F8FAFC]">Registra tu negocio</Link>}
+            {canRegisterProvider && <Link onClick={() => setProfileOpen(false)} href={providerCtaHref} className="block rounded-lg px-3 py-2 text-sm font-medium text-[#15803D] hover:bg-[#F8FAFC]">{providerCtaLabel}</Link>}
             {isAuthenticated && <div className="mt-1 border-t border-[#E2E8F0] pt-1"><SignOutButton onClick={() => setProfileOpen(false)} className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-[#B91C1C] hover:bg-red-50" /></div>}
           </div>}
         </div>
@@ -88,7 +92,7 @@ export function Navbar({ locations, categories, providers, initialUserName, init
       <button type="button" aria-label="Cerrar menú" onClick={() => setDrawerOpen(false)} className="fixed inset-0 z-40 bg-slate-950/30 lg:hidden" />
       <aside className="fixed inset-y-0 right-0 z-50 flex w-[min(360px,88vw)] flex-col overflow-y-auto border-l border-[#E2E8F0] bg-white p-5 shadow-xl lg:hidden" aria-label="Menú de perfil">
         <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-4"><span className="font-semibold">{isAuthenticated ? "Tu cuenta" : "Menú"}</span><button onClick={() => setDrawerOpen(false)} aria-label="Cerrar menú" className="rounded-full p-2 hover:bg-[#F8FAFC]"><X size={20} /></button></div>
-        {isAuthenticated ? <div className="mt-5 rounded-xl bg-[#F8FAFC] p-4"><p className="font-semibold text-[#0F172A]">{userName || "Mi cuenta"}</p><p className="mt-1 text-sm text-[#475569]">{isAdmin ? "Cuenta de administración" : "Sesión iniciada"}</p></div> : <div className="mt-5"><p className="text-lg font-semibold">Encuentra servicios locales</p><p className="mt-1 text-sm text-[#475569]">Ingresa o crea tu cuenta para conectar con la cuenca.</p><div className="mt-4 grid grid-cols-2 gap-2"><Link onClick={closeMenus} href="/login" className="rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-center text-sm font-semibold">Iniciar sesión</Link><Link onClick={closeMenus} href="/login?tab=signup" className="rounded-lg bg-[#15803D] px-3 py-2.5 text-center text-sm font-semibold text-white">Crear cuenta</Link></div></div>}
+        {isAuthenticated ? <div className="mt-5 rounded-xl bg-[#F8FAFC] p-4"><p className="font-semibold text-[#0F172A]">{userName || "Mi cuenta"}</p><p className="mt-1 text-sm text-[#475569]">{isAdmin ? "Cuenta de administración" : "Sesión iniciada"}</p>{hasProvider && <Link onClick={closeMenus} href="/panel" className="mt-3 inline-flex rounded-md bg-[#15803D] px-3 py-2 text-sm font-semibold text-white">Mi negocio</Link>}</div> : <div className="mt-5"><p className="text-lg font-semibold">Encuentra servicios locales</p><p className="mt-1 text-sm text-[#475569]">Ingresa o crea tu cuenta para conectar con la cuenca.</p><div className="mt-4 grid grid-cols-2 gap-2"><Link onClick={closeMenus} href="/login" className="rounded-lg border border-[#E2E8F0] px-3 py-2.5 text-center text-sm font-semibold">Iniciar sesión</Link><Link onClick={closeMenus} href="/login?tab=signup" className="rounded-lg bg-[#15803D] px-3 py-2.5 text-center text-sm font-semibold text-white">Crear cuenta</Link></div></div>}
         <nav className="mt-5 flex flex-col">{drawerLinks.map(([label, href]) => <Link key={href} onClick={closeMenus} href={href} className={`flex items-center justify-between border-b border-[#E2E8F0] py-4 text-sm font-medium ${isAdmin && href === "/admin" ? "font-semibold text-[#15803D]" : "text-[#0F172A]"}`}>{label}{href === "/notificaciones" && unreadCount !== null && unreadCount > 0 && <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-xs font-semibold text-[#14532D]">{unreadCount}</span>}</Link>)}</nav>
         {isAuthenticated && <div className="mt-auto border-t border-[#E2E8F0] pt-4"><SignOutButton onClick={() => setDrawerOpen(false)} className="w-full rounded-lg px-3 py-3 text-left text-sm font-semibold text-[#B91C1C] hover:bg-red-50" /></div>}
       </aside>

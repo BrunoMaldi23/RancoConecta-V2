@@ -11,7 +11,7 @@ type Location = Database["public"]["Tables"]["locations"]["Row"];
 
 async function RegistrationContent() {
   await connection();
-  await requireUser();
+  await requireUser("/registro-proveedor");
   const config = getSupabasePublicEnv();
   if (!config) {
     return <main className="flex flex-1 items-center justify-center px-4 py-14"><section className="max-w-lg rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 text-center"><h1 className="text-xl font-semibold text-[#0F172A]">Registro no disponible</h1><p className="mt-2 text-sm leading-6 text-[#475569]">La conexión con el catálogo no está configurada. Inténtalo de nuevo más tarde.</p></section></main>;

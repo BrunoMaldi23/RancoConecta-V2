@@ -76,7 +76,7 @@ begin
   select owner_id into provider_owner from public.providers where id = new.provider_id;
   if provider_owner is not null then
     insert into public.notifications (user_id, type, title, body, link_url)
-    values (provider_owner, 'quote', 'Nueva solicitud de cotización', 'Recibiste una nueva solicitud para ' || new.company_or_name || '.', '/cuenta/proveedor/cotizaciones');
+    values (provider_owner, 'quote', 'Nueva solicitud de cotización', 'Recibiste una nueva solicitud para ' || new.company_or_name || '.', '/panel#cotizaciones');
   end if;
   return new;
 end;
@@ -95,7 +95,7 @@ begin
   select owner_id into provider_owner from public.providers where id = new.provider_id;
   if provider_owner is not null then
     insert into public.notifications (user_id, type, title, body, link_url)
-    values (provider_owner, 'review', 'Nueva reseña', 'Recibiste una reseña de ' || new.rating_overall || ' estrellas.', '/proveedor');
+    values (provider_owner, 'review', 'Nueva reseña', 'Recibiste una reseña de ' || new.rating_overall || ' estrellas.', '/panel#resenas');
   end if;
   return new;
 end;

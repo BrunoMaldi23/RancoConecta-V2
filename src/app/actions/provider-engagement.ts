@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { FormActionState } from "@/app/actions/providers";
 import { sendNewQuote } from "@/lib/email/resend";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { publicPlanVisibilityFilter } from "@/lib/queries/provider-visibility";
 
 const quoteSchema = z.object({
   provider_id: z.string().uuid(),
@@ -30,7 +31,7 @@ export async function requestQuoteAction(_previous: FormActionState, formData: F
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: provider } = await supabase.from("providers").select("id").eq("id", parsed.data.provider_id).eq("is_active", true).maybeSingle();
+  const { data: provider } = await supabase.from("providers").select("id").eq("id", parsed.data.provider_id).eq("is_active", true).eq("verification_status", "approved").or(publicPlanVisibilityFilter()).maybeSingle();
   if (!provider) return { error: "Este proveedor ya no está disponible." };
   const { error } = await supabase.from("b2b_quotes").insert({
     provider_id: provider.id, requester_id: user?.id ?? null,
@@ -76,7 +77,7 @@ export async function leaveReviewAction(_previous: FormActionState, formData: Fo
     service_hired: String(formData.get("service_hired") ?? ""),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Revisa los datos de tu reseña." };
-  const { data: provider } = await supabase.from("providers").select("id").eq("id", parsed.data.provider_id).eq("is_active", true).maybeSingle();
+  const { data: provider } = await supabase.from("providers").select("id").eq("id", parsed.data.provider_id).eq("is_active", true).eq("verification_status", "approved").or(publicPlanVisibilityFilter()).maybeSingle();
   if (!provider) return { error: "Este proveedor ya no está disponible." };
   const { error } = await supabase.from("reviews").insert({
     provider_id: provider.id, author_id: user.id, rating_overall: parsed.data.rating_overall,

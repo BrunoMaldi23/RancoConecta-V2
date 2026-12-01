@@ -9,6 +9,7 @@ import { SafeProviderImage } from "@/components/providers/SafeProviderImage";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
+import { publicPlanVisibilityFilter } from "@/lib/queries/provider-visibility";
 
 export const metadata = { alternates: { canonical: "/" } };
 
@@ -43,7 +44,7 @@ function ProviderCard({ provider, location, category, photoUrl, initiallySaved, 
       <div className="min-w-0 p-4">
         <div className="flex min-w-0 items-start justify-between gap-2"><h2 className="line-clamp-1 min-w-0 flex-1 break-all font-semibold text-[#0F172A]">{provider.business_name}</h2><span className="flex shrink-0 items-center gap-1 text-sm font-medium text-[#0F172A]"><Star size={15} fill="#D97706" stroke="#D97706" />{provider.rating_avg.toFixed(1)}</span></div>
         <p className="mt-1 line-clamp-1 break-all text-sm text-[#475569]">{category?.name ?? "Servicio local"}</p>
-        <p className="mt-3 flex min-w-0 items-center gap-1.5 text-xs text-[#475569]"><MapPin size={14} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{location?.name ?? "Cuenca del Ranco"}</span>{provider.emits_invoice && <><span aria-hidden="true" className="shrink-0">·</span><FileText size={13} className="shrink-0" /><span className="shrink-0">Emite factura</span></>}</p>
+        <p className="mt-3 flex min-w-0 items-center gap-1.5 text-xs text-[#475569]"><MapPin size={14} className="shrink-0" /><span className="line-clamp-1 min-w-0 flex-1 truncate">{location?.name ?? "Cuenca del Ranco"}</span>{provider.emits_invoice && <><span aria-hidden="true" className="shrink-0">·</span><FileText size={13} className="shrink-0" /><span className="shrink-0">Emite factura</span></>}</p>
         <p className="mt-3 line-clamp-2 min-h-10 break-words text-sm leading-5 text-[#475569]">{provider.description || "Conoce los servicios y la experiencia de este proveedor local."}</p>
       </div>
     </Link><div className="absolute right-3 top-3"><SaveProviderButton providerId={provider.id} initiallySaved={initiallySaved} returnPath={returnPath} /></div></div>
@@ -55,7 +56,7 @@ function EmptyState({ filtered, showProviderRegistration }: { filtered: boolean;
     <div className="flex size-16 items-center justify-center rounded-full bg-[#F8FAFC] text-[#15803D]"><Search size={28} strokeWidth={1.6} /></div>
     <h2 className="mt-5 text-2xl font-semibold tracking-tight text-[#0F172A]">{filtered ? "No encontramos resultados" : "Aún no hay proveedores registrados"}</h2>
     <p className="mt-2 max-w-md text-sm leading-6 text-[#475569]">{filtered ? "Prueba con otra búsqueda o ajusta los filtros para encontrar servicios en la cuenca." : showProviderRegistration ? "Estamos preparando el directorio local. Si ofreces un servicio, puedes crear la primera ficha." : "Estamos preparando el directorio local. Vuelve pronto para explorar los servicios de la cuenca."}</p>
-    {filtered ? <div className="mt-6 flex flex-wrap justify-center gap-3"><Link href="/" className="rounded-full bg-[#15803D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]">Ver todos los servicios</Link>{showProviderRegistration && <Link href="/registro-proveedor" className="rounded-full border border-[#E2E8F0] px-5 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Registra tu negocio u oficio</Link>}</div> : showProviderRegistration && <Link href="/registro-proveedor" className="mt-6 rounded-full bg-[#15803D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]">Registra tu negocio u oficio</Link>}
+    {filtered ? <div className="mt-6 flex flex-wrap justify-center gap-3"><Link href="/" className="rounded-full bg-[#15803D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]">Limpiar filtros</Link>{showProviderRegistration && <Link href="/registro-proveedor" className="rounded-full border border-[#E2E8F0] px-5 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Registra tu negocio u oficio</Link>}</div> : showProviderRegistration && <Link href="/registro-proveedor" className="mt-6 rounded-full bg-[#15803D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]">Registra tu negocio u oficio</Link>}
   </section>;
 }
 
@@ -88,7 +89,7 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
       const [locationResult, categoryResult, providerResult] = await Promise.all([
         supabase.from("locations").select("*").eq("is_active", true).order("sort_order"),
         supabase.from("categories").select("*").eq("is_active", true).order("sort_order"),
-        supabase.from("providers").select("*").eq("is_active", true).order("is_verified", { ascending: false }).order("rating_avg", { ascending: false }),
+        supabase.from("providers").select("*").eq("is_active", true).eq("verification_status", "approved").or(publicPlanVisibilityFilter()).order("is_verified", { ascending: false }).order("rating_avg", { ascending: false }),
       ]);
       if (locationResult.error || categoryResult.error || providerResult.error) throw new Error("No se pudo leer el catálogo.");
       locations = locationResult.data ?? [];

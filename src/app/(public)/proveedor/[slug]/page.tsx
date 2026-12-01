@@ -8,6 +8,7 @@ import { ProfileActions } from "@/components/providers/ProviderModals";
 import { ShareProviderButton } from "@/components/providers/ShareProviderButton";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
+import { publicPlanVisibilityFilter } from "@/lib/queries/provider-visibility";
 
 type Location = Database["public"]["Tables"]["locations"]["Row"];
 type Photo = Database["public"]["Tables"]["provider_photos"]["Row"];
@@ -17,7 +18,7 @@ type Review = Database["public"]["Tables"]["reviews"]["Row"];
 export async function generateMetadata({ params }: PageProps<"/proveedor/[slug]">) {
   const { slug } = await params;
   const supabase = await createClient();
-  const { data: provider } = await supabase.from("providers").select("business_name, description").eq("slug", slug).eq("is_active", true).maybeSingle();
+  const { data: provider } = await supabase.from("providers").select("business_name, description").eq("slug", slug).eq("is_active", true).eq("verification_status", "approved").or(publicPlanVisibilityFilter()).maybeSingle();
   if (!provider) return { title: "Proveedor no encontrado | RancoConecta" };
   const title = `${provider.business_name} | RancoConecta`;
   const description = provider.description.slice(0, 160);
@@ -30,7 +31,7 @@ const currency = new Intl.NumberFormat("es-CL", { style: "currency", currency: "
 async function ProfileContent({ slug }: { slug: string }) {
   await connection();
   const supabase = await createClient();
-  const { data: provider } = await supabase.from("providers").select("*").eq("slug", slug).eq("is_active", true).maybeSingle();
+  const { data: provider } = await supabase.from("providers").select("*").eq("slug", slug).eq("is_active", true).eq("verification_status", "approved").or(publicPlanVisibilityFilter()).maybeSingle();
   if (!provider) notFound();
   const [{ data: category }, { data: location }, photoResult, serviceResult, reviewResult, ratingResult, locationResult, userResult] = await Promise.all([
     supabase.from("categories").select("*").eq("id", provider.category_id).maybeSingle(),

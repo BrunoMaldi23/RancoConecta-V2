@@ -163,12 +163,25 @@ export async function deleteProviderPhotoAction(formData: FormData) {
   const session = await ownProvider();
   const id = uuid.safeParse(formString(formData, "photo_id"));
   if (!id.success) redirect(`${providerPath}?error=photo#portafolio`);
-  const { data: photo, error: readError } = await session.supabase.from("provider_photos").select("id, storage_path").eq("id", id.data).eq("provider_id", session.provider.id).maybeSingle();
+  const { data: photo, error: readError } = await session.supabase.from("provider_photos").select("id, storage_path, is_cover").eq("id", id.data).eq("provider_id", session.provider.id).maybeSingle();
   if (readError || !photo) redirect(`${providerPath}?error=photo#portafolio`);
-  const { error: storageError } = await session.supabase.storage.from("portfolio").remove([photo.storage_path]);
-  if (storageError) redirect(`${providerPath}?error=photo#portafolio`);
+  let replacementCoverId: string | null = null;
+  if (photo.is_cover) {
+    const { data: replacement } = await session.supabase.from("provider_photos").select("id").eq("provider_id", session.provider.id).neq("id", photo.id).order("sort_order").limit(1).maybeSingle();
+    replacementCoverId = replacement?.id ?? null;
+    if (replacementCoverId) {
+      const { error: coverError } = await session.supabase.from("provider_photos").update({ is_cover: true }).eq("id", replacementCoverId).eq("provider_id", session.provider.id);
+      if (coverError) redirect(`${providerPath}?error=photo#portafolio`);
+    }
+  }
   const { error } = await session.supabase.from("provider_photos").delete().eq("id", photo.id).eq("provider_id", session.provider.id);
-  if (error) redirect(`${providerPath}?error=photo#portafolio`);
+  if (error) {
+    if (replacementCoverId) await session.supabase.from("provider_photos").update({ is_cover: false }).eq("id", replacementCoverId).eq("provider_id", session.provider.id);
+    redirect(`${providerPath}?error=photo#portafolio`);
+  }
+  // Remove the object after its row is deleted: a storage failure can leave an orphan,
+  // but never a database row pointing to a missing file.
+  await session.supabase.storage.from("portfolio").remove([photo.storage_path]);
   revalidatePath(providerPath);
   redirect(`${providerPath}?actualizado=foto#portafolio`);
 }
@@ -177,12 +190,16 @@ export async function setProviderPhotoCoverAction(formData: FormData) {
   const session = await ownProvider();
   const id = uuid.safeParse(formString(formData, "photo_id"));
   if (!id.success) redirect(`${providerPath}?error=photo#portafolio`);
-  const { data: photo } = await session.supabase.from("provider_photos").select("id").eq("id", id.data).eq("provider_id", session.provider.id).maybeSingle();
+  const { data: photo } = await session.supabase.from("provider_photos").select("id, is_cover").eq("id", id.data).eq("provider_id", session.provider.id).maybeSingle();
   if (!photo) redirect(`${providerPath}?error=photo#portafolio`);
-  const { error: unsetError } = await session.supabase.from("provider_photos").update({ is_cover: false }).eq("provider_id", session.provider.id);
-  if (unsetError) redirect(`${providerPath}?error=photo#portafolio`);
-  const { error } = await session.supabase.from("provider_photos").update({ is_cover: true }).eq("id", photo.id).eq("provider_id", session.provider.id);
-  if (error) redirect(`${providerPath}?error=photo#portafolio`);
+  const { data: previousCover } = await session.supabase.from("provider_photos").select("id").eq("provider_id", session.provider.id).eq("is_cover", true).limit(1).maybeSingle();
+  const { error: selectedError } = await session.supabase.from("provider_photos").update({ is_cover: true }).eq("id", photo.id).eq("provider_id", session.provider.id);
+  if (selectedError) redirect(`${providerPath}?error=photo#portafolio`);
+  const { error } = await session.supabase.from("provider_photos").update({ is_cover: false }).eq("provider_id", session.provider.id).neq("id", photo.id);
+  if (error) {
+    if (previousCover && previousCover.id !== photo.id) await session.supabase.from("provider_photos").update({ is_cover: false }).eq("id", photo.id).eq("provider_id", session.provider.id);
+    redirect(`${providerPath}?error=photo#portafolio`);
+  }
   revalidatePath(providerPath);
   redirect(`${providerPath}?actualizado=foto#portafolio`);
 }
@@ -264,7 +281,7 @@ export async function moderateProviderAction(formData: FormData) {
     ? { is_verified: true, verification_status: "approved", is_active: true }
     : parsed.data.decision === "suspend"
       ? { is_verified: false, verification_status: "suspended", is_active: false }
-      : { is_verified: false, verification_status: "rejected" };
+      : { is_verified: false, verification_status: "rejected", is_active: false };
   let adminClient: ReturnType<typeof createAdminClient>;
   try { adminClient = createAdminClient(); } catch { redirect("/admin/moderacion?error=service"); }
   const { error } = await adminClient.from("providers").update({ ...values, admin_notes: parsed.data.admin_notes || null, updated_at: new Date().toISOString() }).eq("id", parsed.data.id);

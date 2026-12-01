@@ -58,6 +58,9 @@ export async function registerProviderAction(_previous: FormActionState, formDat
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "Inicia sesión para registrar tu negocio." };
+  const { data: existingProvider, error: existingProviderError } = await supabase.from("providers").select("id").eq("owner_id", user.id).limit(1).maybeSingle();
+  if (existingProviderError) return { error: "No pudimos comprobar si ya tienes una ficha. Inténtalo de nuevo." };
+  if (existingProvider) return { error: "Ya tienes una ficha de proveedor. Adminístrala desde Mi panel." };
 
   const rawPhotos = formData.getAll("photos").filter((item): item is File => item instanceof File && item.size > 0);
   const parsed = providerSchema.safeParse({
@@ -89,7 +92,10 @@ export async function registerProviderAction(_previous: FormActionState, formDat
     years_experience: parsed.data.years_experience, phone_whatsapp: parsed.data.phone_whatsapp,
     rut_company: parsed.data.rut_company || null, emits_invoice: parsed.data.emits_invoice,
   }).select("id, slug").single();
-  if (providerError || !provider) return { error: "No pudimos crear la ficha. Comprueba los datos e inténtalo de nuevo." };
+  if (providerError || !provider) {
+    if (providerError?.code === "23505" && providerError.message.includes("providers_owner_id_uidx")) return { error: "Ya tienes una ficha de proveedor. Adminístrala desde Mi panel." };
+    return { error: "No pudimos crear la ficha. Comprueba los datos e inténtalo de nuevo." };
+  }
 
   const uploadedPaths: string[] = [];
   const photoRows: { provider_id: string; storage_path: string; is_cover: boolean; sort_order: number }[] = [];
