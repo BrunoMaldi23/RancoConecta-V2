@@ -26,6 +26,7 @@ function filterHref(search: SearchValues, category: string | null) {
     const item = first(value);
     if (item) params.set(key, item);
   }
+  params.delete("page");
   if (category) params.set("category", category);
   else params.delete("category");
   const value = params.toString();
