@@ -12,7 +12,7 @@ async function ProtectedContent({ children }: { children: ReactNode }) {
 }
 
 function ProtectedFallback() {
-  return <main className="mx-auto min-h-[50vh] w-full max-w-[1120px] px-4 py-12 md:px-8" aria-label="Cargando tu espacio"><div className="h-8 w-64 animate-pulse rounded bg-[#F8FAFC]" /><div className="mt-6 h-48 rounded-xl border border-[#E2E8F0] bg-white" /></main>;
+  return <main className="mx-auto min-h-[50vh] w-full max-w-[1120px] flex-1 px-4 py-12 md:px-8" aria-label="Cargando tu espacio"><div className="h-8 w-64 animate-pulse rounded bg-[#F8FAFC]" /><div className="mt-6 h-48 rounded-xl border border-[#E2E8F0] bg-white" /></main>;
 }
 
 export default function ProtectedLayout({ children }: { children: ReactNode }) {
