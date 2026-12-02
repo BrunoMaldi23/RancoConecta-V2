@@ -26,6 +26,7 @@ export function Navbar({ locations, categories, providers, initialUserName, init
   const [profileOpen, setProfileOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  const isAdminArea = pathname.startsWith("/admin");
   const searchParams = useSearchParams();
   const queryString = searchParams.toString();
   const userName = initialUserName;
@@ -72,7 +73,7 @@ export function Navbar({ locations, categories, providers, initialUserName, init
   return <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white">
     <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-3 px-4 md:h-20 md:gap-6 md:px-8 xl:px-10">
       <BrandLogo priority className="shrink-0" />
-      <NavbarSearch variant="desktop" locations={locations} categories={categories} providers={providers} />
+      {!isAdminArea && <NavbarSearch variant="desktop" locations={locations} categories={categories} providers={providers} />}
       <div className="hidden shrink-0 items-center gap-3 lg:flex">
         {isAdmin ? <Link href="/admin" className="rounded-full bg-[#15803D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#166534]">Administración</Link> : canRegisterProvider && <Link href={providerCtaHref} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] hover:text-[#15803D]">{providerCtaLabel}</Link>}
         <div ref={profileMenuRef} className="relative">
@@ -87,7 +88,7 @@ export function Navbar({ locations, categories, providers, initialUserName, init
       </div>
       <button type="button" aria-label={drawerOpen ? "Cerrar menú" : "Abrir menú"} aria-expanded={drawerOpen} onClick={() => setDrawerOpen(!drawerOpen)} className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white p-1.5 pl-2.5 text-[#0F172A] lg:hidden"><Menu size={18} /><span className="relative flex size-6 items-center justify-center overflow-hidden rounded-full bg-[#15803D] text-[10px] font-semibold text-white">{initialAvatarUrl ? <Image src={initialAvatarUrl} alt="" fill sizes="24px" unoptimized className="object-cover" /> : userName ? userName.slice(0, 1).toUpperCase() : <UserRound size={14} />}</span></button>
     </div>
-    <NavbarSearch variant="mobile" locations={locations} categories={categories} providers={providers} />
+    {!isAdminArea && <NavbarSearch variant="mobile" locations={locations} categories={categories} providers={providers} />}
     {drawerOpen && <>
       <button type="button" aria-label="Cerrar menú" onClick={() => setDrawerOpen(false)} className="fixed inset-0 z-40 bg-slate-950/30 lg:hidden" />
       <aside className="fixed inset-y-0 right-0 z-50 flex w-[min(360px,88vw)] flex-col overflow-y-auto border-l border-[#E2E8F0] bg-white p-5 shadow-xl lg:hidden" aria-label="Menú de perfil">
