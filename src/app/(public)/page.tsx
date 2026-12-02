@@ -2,41 +2,26 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Check, FileText, MapPin, Search, Star } from "lucide-react";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { CategoryCarousel } from "@/components/providers/CategoryCarousel";
 import { SaveProviderButton } from "@/components/providers/SaveProviderButton";
 import { LoadMoreGrid } from "@/components/providers/LoadMoreGrid";
+import { CatalogNavigationProvider } from "@/components/providers/CatalogNavigation";
+import { ProviderFilterToggle } from "@/components/providers/ProviderFilterToggle";
 import { ProviderSortSelect } from "@/components/providers/ProviderSortSelect";
 import { SafeProviderImage } from "@/components/providers/SafeProviderImage";
 import { createClient } from "@/lib/supabase/server";
-import type { Database } from "@/types/database";
+import { getCatalogPhotos, getPublicCatalogData, type CatalogCategory, type CatalogLocation, type CatalogPhoto, type CatalogProvider } from "@/lib/queries/public-catalog";
+import { isPublicProvider } from "@/lib/queries/provider-visibility";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
-import { publicPlanVisibilityFilter } from "@/lib/queries/provider-visibility";
 
 export const metadata = { alternates: { canonical: "/" } };
 
 type SearchValues = { [key: string]: string | string[] | undefined };
-type Provider = Database["public"]["Tables"]["providers"]["Row"];
-type Location = Database["public"]["Tables"]["locations"]["Row"];
-type Category = Database["public"]["Tables"]["categories"]["Row"];
-type Photo = Database["public"]["Tables"]["provider_photos"]["Row"];
+type Provider = CatalogProvider;
+type Location = CatalogLocation;
+type Category = CatalogCategory;
 
 function first(value: string | string[] | undefined) { return Array.isArray(value) ? value[0] : value; }
-function filterHref(search: SearchValues, changes: Record<string, string | null>) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(search)) {
-    const item = first(value);
-    if (item) params.set(key, item);
-  }
-  for (const [key, value] of Object.entries(changes)) {
-    if (value) params.set(key, value);
-    else params.delete(key);
-  }
-  params.delete("page");
-  const query = params.toString();
-  return query ? `/?${query}` : "/";
-}
-
 function ProviderCard({ provider, location, category, photoUrl, initiallySaved, returnPath, eagerImage, coverageLocation }: { provider: Provider; location?: Location; category?: Category; photoUrl?: string; initiallySaved: boolean; returnPath: string; eagerImage: boolean; coverageLocation?: Location }) {
   return <article className="group min-w-0 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white transition-shadow hover:shadow-[0_8px_26px_rgba(15,23,42,0.09)]">
     <div className="relative min-w-0"><Link prefetch={false} href={`/proveedor/${provider.slug}`} className="block min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#15803D]">
@@ -83,61 +68,35 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
   const rawPage = Number(first(search.page) ?? "1");
   const pageNumber = Number.isInteger(rawPage) && rawPage > 0 ? Math.min(rawPage, 1000) : 1;
   const hasFilters = Boolean(query || categorySlug || locationSlug || verifiedOnly || invoiceOnly);
-  let locations: Location[] = [];
-  let categories: Category[] = [];
-  let providers: Provider[] = [];
-  let photos: Photo[] = [];
-  let savedIds = new Set<string>();
-  let showProviderRegistration = true;
-  let dataError = false;
-
   const config = getSupabasePublicEnv();
-
-  if (!config) {
-    dataError = true;
-  } else {
+  const catalogPromise = config
+    ? getPublicCatalogData(config.url, config.key).catch(() => null)
+    : Promise.resolve(null);
+  const sessionPromise = (async () => {
+    const result = { savedIds: new Set<string>(), showProviderRegistration: true };
     try {
-      // Public catalog reads are stateless; keep them independent from request cookies.
-      const supabase = createSupabaseClient<Database>(config.url, config.key, {
-        auth: { autoRefreshToken: false, persistSession: false },
-      });
-      const [locationResult, categoryResult, providerResult] = await Promise.all([
-        supabase.from("locations").select("*").eq("is_active", true).order("sort_order"),
-        supabase.from("categories").select("*").eq("is_active", true).order("sort_order"),
-        supabase.from("providers").select("*").eq("is_active", true).eq("verification_status", "approved").or(publicPlanVisibilityFilter()).order("is_verified", { ascending: false }).order("rating_avg", { ascending: false }),
-      ]);
-      if (locationResult.error || categoryResult.error || providerResult.error) throw new Error("No se pudo leer el catálogo.");
-      locations = locationResult.data ?? [];
-      categories = categoryResult.data ?? [];
-      providers = providerResult.data ?? [];
-      if (providers.length) {
-        const photoResult = await supabase.from("provider_photos").select("*").in("provider_id", providers.map((provider) => provider.id)).order("sort_order");
-        if (photoResult.error) throw new Error("No se pudieron leer las fotos.");
-        photos = photoResult.data ?? [];
-      }
-    } catch {
-      dataError = true;
-    }
-
-  }
-
-  // Resolve the current role independently from the public catalog configuration.
-  // For authenticated users, only show the provider CTA after confirming an eligible role.
-  try {
-    const sessionClient = await createClient();
-    const { data: { user } } = await sessionClient.auth.getUser();
-    if (user) {
-      showProviderRegistration = false;
+      const sessionClient = await createClient();
+      const { data: { user } } = await sessionClient.auth.getUser();
+      if (!user) return result;
       const [{ data: profile }, { data: saved, error }] = await Promise.all([
         sessionClient.from("profiles").select("role").eq("id", user.id).maybeSingle(),
         sessionClient.from("saved_providers").select("provider_id").eq("user_id", user.id),
       ]);
-      showProviderRegistration = profile?.role === "user" || profile?.role === "provider";
-      if (!error) savedIds = new Set((saved ?? []).map((item) => item.provider_id));
+      result.showProviderRegistration = profile?.role === "user" || profile?.role === "provider";
+      if (!error) result.savedIds = new Set((saved ?? []).map((item) => item.provider_id));
+    } catch {
+      // An unavailable session does not affect public catalog results.
     }
-  } catch {
-    // An unavailable session does not affect public catalog results or expose the CTA to authenticated users.
-  }
+    return result;
+  })();
+
+  const [catalog, session] = await Promise.all([catalogPromise, sessionPromise]);
+  const locations: Location[] = catalog?.locations ?? [];
+  const categories: Category[] = catalog?.categories ?? [];
+  const providers = (catalog?.providers ?? []).filter((provider) => isPublicProvider(provider));
+  const savedIds = session.savedIds;
+  const showProviderRegistration = session.showProviderRegistration;
+  const dataError = !catalog;
 
   const locationById = new Map(locations.map((location) => [location.id, location]));
   const categoryById = new Map(categories.map((category) => [category.id, category]));
@@ -157,18 +116,33 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
   else if (sort === "reviews") sortedMatched.sort((a, b) => b.reviews_count - a.reviews_count || b.rating_avg - a.rating_avg);
   else if (sort === "name") sortedMatched.sort((a, b) => a.business_name.localeCompare(b.business_name, "es"));
 
+  const visibleProviders = sortedMatched.slice(0, pageNumber * 20);
+  let photos: CatalogPhoto[] = [];
+  if (config && visibleProviders.length) {
+    try {
+      photos = await getCatalogPhotos(config.url, config.key, visibleProviders.map((provider) => provider.id));
+    } catch {
+      // Missing gallery data falls back to the category placeholder without blocking the directory.
+    }
+  }
+  const coverByProvider = new Map<string, CatalogPhoto>();
+  for (const photo of photos) {
+    if (!coverByProvider.has(photo.provider_id) || photo.is_cover) coverByProvider.set(photo.provider_id, photo);
+  }
+
   return <main className="mx-auto w-full max-w-[1360px] flex-1 px-0 pb-12 md:px-8 xl:px-10">
+    <CatalogNavigationProvider>
     <CategoryCarousel categories={categories} selected={categorySlug} search={search} />
     <section className="flex flex-col gap-4 px-4 py-5 md:flex-row md:items-center md:justify-between md:px-0 md:py-6">
       <div><h1 className="text-2xl font-semibold tracking-tight text-[#0F172A] md:text-[28px]">Servicios y proveedores de la cuenca</h1><p className="mt-1 text-sm text-[#475569]">{category?.name ? `${category.name} · ` : ""}{location?.name ? `${location.name} · ` : ""}{dataError ? "Directorio local" : `${matched.length} ${matched.length === 1 ? "proveedor" : "proveedores"}`}</p></div>
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={filterHref(search, { verified: verifiedOnly ? null : "true" })} aria-pressed={verifiedOnly} className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${verifiedOnly ? "border-[#15803D] bg-[#DCFCE7] text-[#14532D]" : "border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#15803D]"}`}><Check size={16} /> Verificado</Link>
-        <Link href={filterHref(search, { invoice: invoiceOnly ? null : "true" })} aria-pressed={invoiceOnly} className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${invoiceOnly ? "border-[#15803D] bg-[#DCFCE7] text-[#14532D]" : "border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#15803D]"}`}><FileText size={16} /> Emite factura</Link>
+        <ProviderFilterToggle filter="verified" active={verifiedOnly} label="Verificado" />
+        <ProviderFilterToggle filter="invoice" active={invoiceOnly} label="Emite factura" />
         <ProviderSortSelect selected={sort} />
       </div>
     </section>
-    {dataError ? <section className="mx-4 my-8 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-5 py-8 text-center md:mx-0"><h2 className="font-semibold text-[#0F172A]">No pudimos cargar el directorio</h2><p className="mt-2 text-sm text-[#475569]">La conexión al catálogo no está disponible. Inténtalo de nuevo más tarde.</p></section> : sortedMatched.length === 0 ? <EmptyState filtered={hasFilters} showProviderRegistration={showProviderRegistration} /> : <LoadMoreGrid items={sortedMatched.slice(0, pageNumber * 20).map((provider, index) => {
-        const cover = photos.find((photo) => photo.provider_id === provider.id && photo.is_cover) ?? photos.find((photo) => photo.provider_id === provider.id);
+    {dataError ? <section className="mx-4 my-8 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-5 py-8 text-center md:mx-0"><h2 className="font-semibold text-[#0F172A]">No pudimos cargar el directorio</h2><p className="mt-2 text-sm text-[#475569]">La conexión al catálogo no está disponible. Inténtalo de nuevo más tarde.</p></section> : sortedMatched.length === 0 ? <EmptyState filtered={hasFilters} showProviderRegistration={showProviderRegistration} /> : <LoadMoreGrid items={visibleProviders.map((provider, index) => {
+        const cover = coverByProvider.get(provider.id);
         const storageBucket = "portfolio";
         const storageUrl = cover ? (/^https?:\/\//i.test(cover.storage_path) ? cover.storage_path : config?.url ? `${config.url}/storage/v1/object/public/${encodeURIComponent(storageBucket)}/${cover.storage_path.split("/").map(encodeURIComponent).join("/")}` : undefined) : undefined;
         const currentParams = new URLSearchParams();
@@ -177,6 +151,7 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
         const matchedByCoverage = location && provider.main_location_id !== location.id && provider.coverage_location_ids.includes(location.id) ? location : undefined;
         return <ProviderCard key={provider.id} provider={provider} location={locationById.get(provider.main_location_id)} category={categoryById.get(provider.category_id)} photoUrl={storageUrl} initiallySaved={savedIds.has(provider.id)} returnPath={returnPath} eagerImage={index === 0} coverageLocation={matchedByCoverage} />;
       })} totalCount={sortedMatched.length} page={pageNumber} />}
+    </CatalogNavigationProvider>
   </main>;
 }
 

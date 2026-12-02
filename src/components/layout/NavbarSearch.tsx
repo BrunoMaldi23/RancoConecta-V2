@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight, Check, ChevronDown, MapPin, Search, X } from "lucide-react";
 
 export type SearchLocation = { name: string; slug: string };
@@ -25,16 +25,22 @@ const frequentSearches = [
   "Contabilidad pymes",
 ];
 
-function searchHref(query: string, location: string) {
-  const params = new URLSearchParams();
+function searchHref(query: string, location: string, currentSearch = "", category?: string) {
+  const params = new URLSearchParams(currentSearch);
   if (query.trim()) params.set("q", query.trim());
+  else params.delete("q");
   if (location) params.set("location", location);
+  else params.delete("location");
+  if (category) params.set("category", category);
+  params.delete("page");
   const value = params.toString();
-  return value ? `/?${value}` : "/";
+  return value ? "/?" + value : "/";
 }
 
 export function NavbarSearch({ variant, locations, categories, providers }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
   const searchParams = useSearchParams();
   const currentSearchKey = searchParams.toString();
   const currentQuery = searchParams.get("q") ?? "";
@@ -81,6 +87,18 @@ export function NavbarSearch({ variant, locations, categories, providers }: Prop
     }
   }
 
+  function navigateSuggestion(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    setSearchOpen(false);
+    const href = event.currentTarget.getAttribute("href");
+    if (href) startTransition(() => router.push(href, { scroll: false }));
+  }
+
+  function navigateToSearch() {
+    setSearchOpen(false);
+    startTransition(() => router.push(searchHref(query, location, currentSearchKey), { scroll: false }));
+  }
+
   function chooseLocation(value: string) {
     setDraft({ searchKey: currentSearchKey, query, location: value });
     setLocationOpen(false);
@@ -89,8 +107,7 @@ export function NavbarSearch({ variant, locations, categories, providers }: Prop
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    window.location.assign(searchHref(query, location));
-    setSearchOpen(false);
+    navigateToSearch();
   }
 
   const input = <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -126,23 +143,23 @@ export function NavbarSearch({ variant, locations, categories, providers }: Prop
     </div>}
   </div>;
 
-  return <div ref={rootRef} onKeyDown={handleKeys} className={`relative ${isDesktop ? "hidden w-full max-w-[600px] md:block" : "w-full md:hidden"}`}>
+  return <div ref={rootRef} onKeyDown={handleKeys} aria-busy={isPending} className={`relative ${isDesktop ? "hidden w-full max-w-[600px] md:block" : "w-full md:hidden"}`}>
     <form onSubmit={submitSearch} role="search" className={`flex items-center gap-2 bg-white ${isDesktop ? "rounded-full border border-[#E2E8F0] py-1.5 pl-5 pr-2 shadow-[0_2px_12px_rgba(15,23,42,0.06)]" : "border-t border-[#E2E8F0] px-4 py-2.5"}`}>
       <input type="hidden" name="location" value={location} />
       {input}
       {locationPicker}
-      <button type="submit" aria-label="Buscar servicios" className={`flex shrink-0 items-center justify-center rounded-full bg-[#15803D] text-white hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2 ${isDesktop ? "size-10" : "size-8"}`}><Search size={isDesktop ? 19 : 16} /></button>
+      <button type="submit" disabled={isPending} aria-busy={isPending} aria-label={isPending ? "Buscando servicios" : "Buscar servicios"} className={`flex shrink-0 items-center justify-center rounded-full bg-[#15803D] text-white hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2 ${isDesktop ? "size-10" : "size-8"}`}>{isPending ? <span className="size-4 animate-spin rounded-full border-2 border-white/45 border-t-white" aria-hidden="true" /> : <Search size={isDesktop ? 19 : 16} />}</button>
     </form>
 
     {searchOpen && <section aria-label="Sugerencias de búsqueda" className={`absolute left-0 right-0 top-full z-[65] mt-2 max-h-[min(70vh,520px)] overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-xl ${isDesktop ? "min-w-[420px]" : "mx-4"}`}>
       {!query.trim() ? <>
         <h2 className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">Servicios frecuentes</h2>
-        <div className="mt-2 grid gap-1 sm:grid-cols-2">{frequentSearches.map((term) => <Link key={term} href={searchHref(term, location)} onClick={() => setSearchOpen(false)} className="rounded-lg px-3 py-2 text-left text-sm text-[#0F172A] hover:bg-[#F8FAFC]">{term}</Link>)}</div>
-        {categories.length > 0 && <><h2 className="mt-4 text-xs font-semibold uppercase tracking-wide text-[#64748B]">Categorías destacadas</h2><div className="mt-2 flex flex-wrap gap-2">{categories.slice(0, 6).map((item) => <Link key={item.slug} href={`/?category=${encodeURIComponent(item.slug)}`} onClick={() => setSearchOpen(false)} className="rounded-full border border-[#E2E8F0] px-3 py-1.5 text-xs font-medium text-[#334155] hover:border-[#15803D] hover:text-[#15803D]">{item.name}</Link>)}</div></>}
-        <h2 className="mt-4 text-xs font-semibold uppercase tracking-wide text-[#64748B]">Accesos por sector</h2><div className="mt-2 flex flex-wrap gap-2">{locations.slice(0, 8).map((item) => <Link key={item.slug} href={searchHref(query, item.slug)} onClick={() => setSearchOpen(false)} className="inline-flex items-center gap-1.5 rounded-full bg-[#F8FAFC] px-3 py-1.5 text-xs text-[#334155] hover:text-[#15803D]"><MapPin size={13} />{item.name}</Link>)}</div>
+        <div className="mt-2 grid gap-1 sm:grid-cols-2">{frequentSearches.map((term) => <Link key={term} href={searchHref(term, location, currentSearchKey)} onClick={navigateSuggestion} className="rounded-lg px-3 py-2 text-left text-sm text-[#0F172A] hover:bg-[#F8FAFC]">{term}</Link>)}</div>
+        {categories.length > 0 && <><h2 className="mt-4 text-xs font-semibold uppercase tracking-wide text-[#64748B]">Categorías destacadas</h2><div className="mt-2 flex flex-wrap gap-2">{categories.slice(0, 6).map((item) => <Link key={item.slug} href={searchHref(query, location, currentSearchKey, item.slug)} onClick={() => setSearchOpen(false)} className="rounded-full border border-[#E2E8F0] px-3 py-1.5 text-xs font-medium text-[#334155] hover:border-[#15803D] hover:text-[#15803D]">{item.name}</Link>)}</div></>}
+        <h2 className="mt-4 text-xs font-semibold uppercase tracking-wide text-[#64748B]">Accesos por sector</h2><div className="mt-2 flex flex-wrap gap-2">{locations.slice(0, 8).map((item) => <Link key={item.slug} href={searchHref(query, item.slug, currentSearchKey)} onClick={navigateSuggestion} className="inline-flex items-center gap-1.5 rounded-full bg-[#F8FAFC] px-3 py-1.5 text-xs text-[#334155] hover:text-[#15803D]"><MapPin size={13} />{item.name}</Link>)}</div>
       </> : <>
-        <Link href={searchHref(query, location)} onClick={() => setSearchOpen(false)} className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold text-[#15803D] hover:bg-[#F0FDF4]">Buscar “{query.trim()}”<ArrowUpRight size={16} /></Link>
-        {matchingCategories.length > 0 && <><h2 className="mt-3 px-3 text-xs font-semibold uppercase tracking-wide text-[#64748B]">Categorías</h2>{matchingCategories.map((item) => <Link key={item.slug} href={`/?category=${encodeURIComponent(item.slug)}`} onClick={() => setSearchOpen(false)} className="block rounded-lg px-3 py-2 text-sm text-[#0F172A] hover:bg-[#F8FAFC]">{item.name}</Link>)}</>}
+        <Link href={searchHref(query, location, currentSearchKey)} onClick={navigateSuggestion} className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold text-[#15803D] hover:bg-[#F0FDF4]">Buscar “{query.trim()}”<ArrowUpRight size={16} /></Link>
+        {matchingCategories.length > 0 && <><h2 className="mt-3 px-3 text-xs font-semibold uppercase tracking-wide text-[#64748B]">Categorías</h2>{matchingCategories.map((item) => <Link key={item.slug} href={searchHref(query, location, currentSearchKey, item.slug)} onClick={navigateSuggestion} className="block rounded-lg px-3 py-2 text-sm text-[#0F172A] hover:bg-[#F8FAFC]">{item.name}</Link>)}</>}
         {matchingProviders.length > 0 && <><h2 className="mt-3 px-3 text-xs font-semibold uppercase tracking-wide text-[#64748B]">Proveedores</h2>{matchingProviders.map((item) => <Link key={item.slug} href={`/proveedor/${encodeURIComponent(item.slug)}`} onClick={() => setSearchOpen(false)} className="block rounded-lg px-3 py-2 hover:bg-[#F8FAFC]"><span className="block text-sm font-medium text-[#0F172A]">{item.business_name}</span><span className="mt-0.5 block text-xs text-[#64748B]">{[item.category_name, item.location_name, item.coverage_names.length ? `Cobertura: ${item.coverage_names.join(", ")}` : ""].filter(Boolean).join(" · ")}</span></Link>)}</>}
         {matchingCategories.length === 0 && matchingProviders.length === 0 && <p className="px-3 py-2 text-sm text-[#64748B]">Sin coincidencias directas. Puedes buscar “{query.trim()}”.</p>}
       </>}
