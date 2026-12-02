@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { PlanCheckout } from "@/components/workspace/PlanCheckout";
 import { DataUnavailable, Notice, PanelNav, WorkspaceFrame, WorkspaceHeader, WorkspaceSection, formatDate } from "@/components/workspace/WorkspaceUI";
+import { QueryNotice } from "@/components/workspace/QueryNotice";
 import { requireUser } from "@/lib/auth/guards";
 
 export default async function ProviderPlansPage({ searchParams }: { searchParams: Promise<{ pago?: string; modo?: string; error?: string; historial_pagina?: string }> }) {
@@ -24,10 +25,10 @@ export default async function ProviderPlansPage({ searchParams }: { searchParams
   const active = provider?.subscription_status === "active" && Boolean(provider.subscription_expires_at && new Date(provider.subscription_expires_at) > new Date());
   return <WorkspaceFrame width="max-w-[1360px]">
     <WorkspaceHeader title="Membresía y planes" description="Gestiona tu plan y consulta los pagos realizados." actions={<Link href="/panel" className="text-sm font-semibold text-[#15803D] hover:underline">Volver al panel</Link>} />
-    {searchAgain.pago === "exitoso" && <Notice tone="success">Mercado Pago confirmó tu retorno. La activación se completa cuando llega la notificación de pago.</Notice>}
-    {searchAgain.pago === "pendiente" && <Notice tone="warning">{searchAgain.modo === "lanzamiento" ? "Modo lanzamiento sin cobro: tu solicitud quedó pendiente de revisión y aprobación por el equipo." : "El pago está pendiente. Activaremos la membresía cuando Mercado Pago lo confirme."}</Notice>}
-    {searchAgain.pago === "fallido" && <Notice tone="error">El pago no se completó. Puedes volver a intentarlo.</Notice>}
-    {searchAgain.error && <Notice tone="error">No pudimos completar el pago. Revisa los datos o inténtalo más tarde.</Notice>}
+    {searchAgain.pago === "exitoso" && <QueryNotice active param="pago" value={searchAgain.pago}>Mercado Pago confirmó tu retorno. La activación se completa cuando llega la notificación de pago.</QueryNotice>}
+    {searchAgain.pago === "pendiente" && <QueryNotice active param="pago" value={searchAgain.pago} tone="warning">{searchAgain.modo === "lanzamiento" ? "Modo lanzamiento sin cobro: tu solicitud quedó pendiente de revisión y aprobación por el equipo." : "El pago está pendiente. Activaremos la membresía cuando Mercado Pago lo confirme."}</QueryNotice>}
+    {searchAgain.pago === "fallido" && <QueryNotice active param="pago" value={searchAgain.pago} tone="error">El pago no se completó. Puedes volver a intentarlo.</QueryNotice>}
+    {searchAgain.error && <QueryNotice active param="error" value={searchAgain.error} tone="error">No pudimos completar el pago. Revisa los datos o inténtalo más tarde.</QueryNotice>}
     {dbError ? <DataUnavailable /> : !provider ? <Notice tone="warning">Registra primero una ficha de proveedor para solicitar una membresía.</Notice> : <div className="flex flex-col gap-6 lg:flex-row">
       <PanelNav kind="provider" /><div className="min-w-0 flex-1 space-y-7">
         <WorkspaceSection title={active ? "Membresía activa" : "Estado de suscripción"} description="La membresía se activa únicamente después de confirmar el pago en Mercado Pago.">

@@ -5,6 +5,7 @@ import { deleteAccountAction, updateAccountAction } from "@/app/actions/sprint3"
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { updateAvatarAction } from "@/app/actions/avatar";
 import { Field, Notice, SubmitButton, WorkspaceFrame, WorkspaceHeader, WorkspaceSection, notificationPrefs } from "@/components/workspace/WorkspaceUI";
+import { QueryNotice } from "@/components/workspace/QueryNotice";
 import { requireUser } from "@/lib/auth/guards";
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string; avatar?: string; password?: string }> }) {
@@ -16,16 +17,16 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const prefs = notificationPrefs(profile.notification_prefs);
   const errorText = search.error === "service"
     ? "La eliminación definitiva está disponible cuando el administrador del proyecto configure el servicio seguro de Auth."
-    : search.error === "confirmation" ? "Escribe ELIMINAR para confirmar la eliminación." : search.error ? "No pudimos guardar los cambios. Revisa los datos e inténtalo de nuevo." : null;
+    : search.error === "confirmation" ? "Escribe ELIMINAR para confirmar la eliminación." : search.error && search.error !== "avatar" ? "No pudimos guardar los cambios. Revisa los datos e inténtalo de nuevo." : null;
   return <WorkspaceFrame>
     <WorkspaceHeader title="Cuenta y privacidad" description="Administra tus datos personales, avisos y solicitudes de privacidad." />
-    {errorText && <Notice tone="error">{errorText}</Notice>}
-    {search.actualizado && <Notice tone="success">Tus datos y preferencias quedaron guardados.</Notice>}
-    {search.avatar === "actualizado" && <Notice tone="success">Tu foto de perfil quedó actualizada.</Notice>}
-    {search.password === "actualizada" && <Notice tone="success">Tu contraseña quedó actualizada.</Notice>}
-    {search.error === "avatar" && <Notice tone="error">No pudimos guardar la imagen. Usa JPG, PNG o WebP de hasta 5 MB.</Notice>}
+    {errorText && <QueryNotice active param="error" value={search.error} tone="error">{errorText}</QueryNotice>}
+    {search.actualizado && <QueryNotice active param="actualizado" value={search.actualizado}>Tus datos y preferencias quedaron guardados.</QueryNotice>}
+    {search.avatar === "actualizado" && <QueryNotice active param="avatar" value={search.avatar}>Tu foto de perfil quedó actualizada.</QueryNotice>}
+    {search.password === "actualizada" && <QueryNotice active param="password" value={search.password}>Tu contraseña quedó actualizada.</QueryNotice>}
+    {search.error === "avatar" && <QueryNotice active param="error" value={search.error} tone="error">No pudimos guardar la imagen. Usa JPG, PNG o WebP de hasta 5 MB.</QueryNotice>}
     <WorkspaceSection title="Foto de perfil" description="Sube una imagen cuadrada para identificar tu cuenta.">
-      <div className="flex items-center gap-4"><div className="relative size-20 overflow-hidden rounded-full border border-[#E2E8F0] bg-[#F8FAFC]">{profile.avatar_url ? <Image src={profile.avatar_url} alt="Foto de perfil" fill sizes="80px" unoptimized className="object-cover" /> : <div className="flex size-full items-center justify-center text-2xl font-semibold text-[#475569]">{profile.full_name.slice(0, 1).toUpperCase()}</div>}</div><form action={updateAvatarAction} className="flex flex-wrap items-center gap-3"><input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required className="max-w-full text-sm text-[#475569] file:mr-3 file:rounded-md file:border-0 file:bg-[#F8FAFC] file:px-3 file:py-2 file:font-semibold file:text-[#0F172A]" /><button className="rounded-md bg-[#15803D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#166534]">Actualizar foto</button></form></div>
+      <div className="flex items-center gap-4"><div className="relative size-20 overflow-hidden rounded-full border border-[#E2E8F0] bg-[#F8FAFC]">{profile.avatar_url ? <Image src={profile.avatar_url} alt="Foto de perfil" fill sizes="80px" unoptimized className="object-cover" /> : <div className="flex size-full items-center justify-center text-2xl font-semibold text-[#475569]">{profile.full_name.slice(0, 1).toUpperCase()}</div>}</div><form action={updateAvatarAction} className="flex flex-wrap items-center gap-3"><input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required className="max-w-full text-sm text-[#475569] file:mr-3 file:rounded-md file:border-0 file:bg-[#F8FAFC] file:px-3 file:py-2 file:font-semibold file:text-[#0F172A]" /><SubmitButton pendingLabel="Subiendo foto…">Actualizar foto</SubmitButton></form></div>
     </WorkspaceSection>
     <WorkspaceSection title="Datos personales" description="Estos datos se usan para gestionar tu cuenta y facilitar el contacto cuando solicitas una cotización.">
       <form action={updateAccountAction} className="max-w-2xl space-y-5">
@@ -51,7 +52,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     <WorkspaceSection title="Tus datos personales" description="Descarga una copia legible de los datos asociados a tu cuenta o solicita su eliminación definitiva.">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div className="max-w-xl"><h3 className="font-semibold text-[#0F172A]">Exportar mis datos</h3><p className="mt-1 text-sm leading-6 text-[#475569]">Genera un archivo JSON con tu perfil, ficha, guardados, notificaciones y actividad vinculada.</p></div><a href="/api/cuenta/export" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"><Download size={17} /> Descargar JSON</a></div>
       <div className="mt-6 rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-5"><div className="flex items-start gap-3"><Trash2 size={19} className="mt-0.5 shrink-0 text-[#B91C1C]" /><div><h3 className="font-semibold text-[#7F1D1D]">Eliminar cuenta y datos asociados</h3><p className="mt-1 max-w-2xl text-sm leading-6 text-[#7F1D1D]">La operación elimina tu cuenta de autenticación y los registros que dependan de ella. Las solicitudes recibidas pueden conservarse sin identificarte cuando la relación de base de datos lo permita. Esta acción es permanente.</p></div></div>
-        <form action={deleteAccountAction} className="mt-5 flex flex-col gap-3 sm:max-w-md"><label className="text-sm font-medium text-[#7F1D1D]">Escribe ELIMINAR para confirmar<input className="mt-1.5 w-full rounded-md border border-[#FCA5A5] bg-white px-3.5 py-2.5 text-sm text-[#0F172A]" name="confirmation" required autoComplete="off" /></label><button type="submit" className="inline-flex w-fit items-center justify-center gap-2 rounded-md bg-[#B91C1C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#991B1B]"><Trash2 size={16} /> Eliminar mi cuenta</button></form>
+        <form action={deleteAccountAction} className="mt-5 flex flex-col gap-3 sm:max-w-md"><label className="text-sm font-medium text-[#7F1D1D]">Escribe ELIMINAR para confirmar<input className="mt-1.5 w-full rounded-md border border-[#FCA5A5] bg-white px-3.5 py-2.5 text-sm text-[#0F172A]" name="confirmation" required autoComplete="off" /></label><SubmitButton pendingLabel="Eliminando cuenta…" className="w-fit gap-2 bg-[#B91C1C] hover:bg-[#991B1B]"><Trash2 size={16} /> Eliminar mi cuenta</SubmitButton></form>
       </div>
     </WorkspaceSection>
     <WorkspaceSection title="Sesión" description="Cierra tu sesión en este dispositivo. Para volver a usar RancoConecta tendrás que iniciar sesión nuevamente.">

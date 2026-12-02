@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SubmitButton } from "@/components/workspace/SubmitButton";
+
+export { SubmitButton };
 
 const primary = "inline-flex items-center justify-center rounded-md bg-[#15803D] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
-const secondary = "inline-flex items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2";
 const input = "w-full rounded-md border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] outline-none focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/20";
 
 export function WorkspaceHeader({ title, description, actions }: { title: string; description: string; actions?: ReactNode }) {
@@ -19,7 +21,7 @@ export function WorkspaceSection({ title, description, id, children, className =
 
 export function Notice({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "success" | "error" | "warning" }) {
   const toneClass = tone === "success" ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]" : tone === "error" ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]" : tone === "warning" ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]" : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]";
-  return <p role="status" className={`rounded-md border px-4 py-3 text-sm leading-6 ${toneClass}`}>{children}</p>;
+  return <p role={tone === "error" ? "alert" : "status"} aria-live={tone === "error" ? "assertive" : "polite"} className={`rounded-md border px-4 py-3 text-sm leading-6 ${toneClass}`}>{children}</p>;
 }
 
 export function DataUnavailable({ children = "No pudimos leer estos datos. Revisa la conexión y los permisos de Supabase." }: { children?: ReactNode }) {
@@ -43,10 +45,6 @@ export function Field({ label, name, defaultValue, type = "text", required = fal
 
 export function TextAreaField({ label, name, defaultValue, rows = 4, required = false, maxLength }: { label: string; name: string; defaultValue?: string; rows?: number; required?: boolean; maxLength?: number }) {
   return <label className="flex flex-col gap-1.5 text-sm font-medium text-[#0F172A]">{label}<textarea className={input} name={name} defaultValue={defaultValue} rows={rows} required={required} maxLength={maxLength} /></label>;
-}
-
-export function SubmitButton({ children = "Guardar cambios", tone = "primary" }: { children?: ReactNode; tone?: "primary" | "secondary" }) {
-  return <button type="submit" className={tone === "primary" ? primary : secondary}>{children}</button>;
 }
 
 export function formatDate(value: string | null | undefined) {

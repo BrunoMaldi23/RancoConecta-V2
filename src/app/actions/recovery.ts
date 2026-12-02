@@ -15,7 +15,13 @@ export async function requestPasswordResetAction(_previous: AuthActionState, for
   const callback = new URL("/auth/callback", origin);
   callback.searchParams.set("next", "/actualizar-contrasena");
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, { redirectTo: callback.toString() });
-  return error ? { error: "No pudimos enviar el enlace. Inténtalo de nuevo más tarde." } : { message: "Si existe una cuenta con ese correo, enviaremos un enlace para restablecer la contraseña." };
+  return error
+    ? { error: "No pudimos enviar el enlace. Inténtalo de nuevo más tarde." }
+    : {
+        email: parsed.data,
+        cooldownUntil: Date.now() + 60_000,
+        message: "Si existe una cuenta con ese correo, enviaremos un enlace para restablecer la contraseña.",
+      };
 }
 
 export async function updatePasswordAction(_previous: AuthActionState, formData: FormData): Promise<AuthActionState> {
