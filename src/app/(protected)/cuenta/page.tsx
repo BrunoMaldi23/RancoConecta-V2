@@ -7,8 +7,12 @@ import { updateAvatarAction } from "@/app/actions/avatar";
 import { Field, Notice, SubmitButton, WorkspaceFrame, WorkspaceHeader, WorkspaceSection, notificationPrefs } from "@/components/workspace/WorkspaceUI";
 import { requireUser } from "@/lib/auth/guards";
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string; avatar?: string }> }) {
-  const [{ profile }, search] = await Promise.all([requireUser(), searchParams]);
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string; avatar?: string; password?: string }> }) {
+  const [{ profile, user, supabase }, search] = await Promise.all([requireUser("/cuenta"), searchParams]);
+  const { data: quotes, error: quotesError } = await supabase.from("b2b_quotes").select("id, provider_id, company_or_name, details, status, created_at").eq("requester_id", user.id).order("created_at", { ascending: false }).limit(20);
+  const quoteProviderIds = [...new Set((quotes ?? []).map((quote) => quote.provider_id))];
+  const { data: quoteProviders } = quoteProviderIds.length ? await supabase.from("providers").select("id, business_name").in("id", quoteProviderIds) : { data: [] };
+  const providerNames = new Map((quoteProviders ?? []).map((provider) => [provider.id, provider.business_name]));
   const prefs = notificationPrefs(profile.notification_prefs);
   const errorText = search.error === "service"
     ? "La eliminación definitiva está disponible cuando el administrador del proyecto configure el servicio seguro de Auth."
@@ -18,6 +22,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     {errorText && <Notice tone="error">{errorText}</Notice>}
     {search.actualizado && <Notice tone="success">Tus datos y preferencias quedaron guardados.</Notice>}
     {search.avatar === "actualizado" && <Notice tone="success">Tu foto de perfil quedó actualizada.</Notice>}
+    {search.password === "actualizada" && <Notice tone="success">Tu contraseña quedó actualizada.</Notice>}
     {search.error === "avatar" && <Notice tone="error">No pudimos guardar la imagen. Usa JPG, PNG o WebP de hasta 5 MB.</Notice>}
     <WorkspaceSection title="Foto de perfil" description="Sube una imagen cuadrada para identificar tu cuenta.">
       <div className="flex items-center gap-4"><div className="relative size-20 overflow-hidden rounded-full border border-[#E2E8F0] bg-[#F8FAFC]">{profile.avatar_url ? <Image src={profile.avatar_url} alt="Foto de perfil" fill sizes="80px" unoptimized className="object-cover" /> : <div className="flex size-full items-center justify-center text-2xl font-semibold text-[#475569]">{profile.full_name.slice(0, 1).toUpperCase()}</div>}</div><form action={updateAvatarAction} className="flex flex-wrap items-center gap-3"><input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required className="max-w-full text-sm text-[#475569] file:mr-3 file:rounded-md file:border-0 file:bg-[#F8FAFC] file:px-3 file:py-2 file:font-semibold file:text-[#0F172A]" /><button className="rounded-md bg-[#15803D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#166534]">Actualizar foto</button></form></div>
@@ -37,6 +42,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         {[["pref_quotes", "Cotizaciones B2B", prefs.quotes], ["pref_reviews", "Reseñas de proveedores", prefs.reviews], ["pref_system", "Avisos de cuenta y sistema", prefs.system]].map(([name, label, checked]) => <label key={String(name)} className="flex items-center justify-between gap-4 border-b border-[#E2E8F0] py-3 text-sm text-[#0F172A]"><span>{label as string}</span><input type="checkbox" name={String(name)} defaultChecked={Boolean(checked)} className="size-5 accent-[#15803D]" /></label>)}
         <SubmitButton>Guardar preferencias</SubmitButton>
       </form>
+    </WorkspaceSection>
+
+    <WorkspaceSection title="Cotizaciones que enviaste" description="Consulta las solicitudes vinculadas a tu cuenta. Mostramos las 20 más recientes.">
+      {quotesError ? <Notice tone="warning">No pudimos cargar tu historial de cotizaciones en este momento.</Notice> : !quotes?.length ? <p className="rounded-md bg-[#F8FAFC] p-4 text-sm text-[#475569]">Todavía no has enviado cotizaciones desde una sesión iniciada.</p> : <div className="space-y-3">{quotes.map((quote) => <article key={quote.id} className="min-w-0 rounded-lg border border-[#E2E8F0] p-4"><div className="flex min-w-0 flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="break-words font-semibold text-[#0F172A]">{providerNames.get(quote.provider_id) ?? "Proveedor local"}</h3><p className="mt-1 text-xs text-[#64748B]">{new Intl.DateTimeFormat("es-CL", { dateStyle: "medium" }).format(new Date(quote.created_at))} · {quote.status}</p></div><span className="max-w-full break-words text-xs text-[#64748B]">{quote.company_or_name}</span></div><p className="mt-3 break-words whitespace-pre-wrap text-sm leading-6 text-[#475569]">{quote.details}</p></article>)}</div>}
     </WorkspaceSection>
 
     <WorkspaceSection title="Tus datos personales" description="Descarga una copia legible de los datos asociados a tu cuenta o solicita su eliminación definitiva.">

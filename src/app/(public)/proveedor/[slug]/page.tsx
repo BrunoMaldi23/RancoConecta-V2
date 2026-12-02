@@ -9,6 +9,7 @@ import { ShareProviderButton } from "@/components/providers/ShareProviderButton"
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { publicPlanVisibilityFilter } from "@/lib/queries/provider-visibility";
+import { getSiteOrigin } from "@/lib/site-origin";
 
 type Location = Database["public"]["Tables"]["locations"]["Row"];
 type Photo = Database["public"]["Tables"]["provider_photos"]["Row"];
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: PageProps<"/proveedor/[slug]"
   if (!provider) return { title: "Proveedor no encontrado | RancoConecta" };
   const title = `${provider.business_name} | RancoConecta`;
   const description = provider.description.slice(0, 160);
-  const url = `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://rancoconecta.cl"}/proveedor/${slug}`;
+  const url = `${getSiteOrigin()}/proveedor/${slug}`;
   return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, type: "website" }, twitter: { card: "summary", title, description } };
 }
 
@@ -56,7 +57,7 @@ async function ProfileContent({ slug }: { slug: string }) {
   const ratingLabels = [["Calidad", "rating_quality"], ["Puntualidad", "rating_punctuality"], ["Comunicación", "rating_communication"], ["Precio y calidad", "rating_value"]] as const;
 
   return <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 md:px-8 md:py-8 xl:px-10">
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "LocalBusiness", name: provider.business_name, description: provider.description, url: `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://rancoconecta.cl"}/proveedor/${provider.slug}`, telephone: provider.phone_whatsapp, address: { "@type": "PostalAddress", addressLocality: location?.name ?? "Cuenca del Lago Ranco", addressCountry: "CL" }, aggregateRating: provider.reviews_count ? { "@type": "AggregateRating", ratingValue: provider.rating_avg, reviewCount: provider.reviews_count } : undefined }).replace(/</g, "\\u003c") }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "LocalBusiness", name: provider.business_name, description: provider.description, url: `${getSiteOrigin()}/proveedor/${provider.slug}`, telephone: provider.phone_whatsapp, address: { "@type": "PostalAddress", addressLocality: location?.name ?? "Cuenca del Lago Ranco", addressCountry: "CL" }, areaServed: locations.map((area) => ({ "@type": "AdministrativeArea", name: area.name })), aggregateRating: provider.reviews_count ? { "@type": "AggregateRating", ratingValue: provider.rating_avg, reviewCount: provider.reviews_count } : undefined }).replace(/</g, "\\u003c") }} />
     <nav aria-label="Migas de pan" className="mb-5 flex items-center gap-2 text-sm text-[#475569]"><Link href="/" className="hover:text-[#15803D]">Explorar</Link><span aria-hidden="true">/</span><span>{category?.name ?? "Proveedor"}</span></nav>
     <PhotoGallery images={gallery} businessName={provider.business_name} />
     <div className="grid grid-cols-1 items-start gap-8 pt-7 lg:grid-cols-12 lg:gap-10">

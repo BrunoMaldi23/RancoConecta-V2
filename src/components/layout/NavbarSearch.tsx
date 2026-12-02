@@ -7,7 +7,7 @@ import { ArrowUpRight, Check, ChevronDown, MapPin, Search, X } from "lucide-reac
 
 export type SearchLocation = { name: string; slug: string };
 export type SearchCategory = { name: string; slug: string };
-export type SearchProvider = { business_name: string; slug: string; category_name: string; location_name: string };
+export type SearchProvider = { business_name: string; slug: string; category_name: string; location_name: string; coverage_names: string[] };
 
 type Props = {
   variant: "desktop" | "mobile";
@@ -66,7 +66,7 @@ export function NavbarSearch({ variant, locations, categories, providers }: Prop
   }, [categories, query]);
   const matchingProviders = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("es");
-    return providers.filter((provider) => `${provider.business_name} ${provider.category_name} ${provider.location_name}`.toLocaleLowerCase("es").includes(normalized)).slice(0, 5);
+    return providers.filter((provider) => `${provider.business_name} ${provider.category_name} ${provider.location_name} ${provider.coverage_names.join(" ")}`.toLocaleLowerCase("es").includes(normalized)).slice(0, 5);
   }, [providers, query]);
   const matchingLocations = useMemo(() => {
     const normalized = locationFilter.trim().toLocaleLowerCase("es");
@@ -143,7 +143,7 @@ export function NavbarSearch({ variant, locations, categories, providers }: Prop
       </> : <>
         <Link href={searchHref(query, location)} onClick={() => setSearchOpen(false)} className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold text-[#15803D] hover:bg-[#F0FDF4]">Buscar “{query.trim()}”<ArrowUpRight size={16} /></Link>
         {matchingCategories.length > 0 && <><h2 className="mt-3 px-3 text-xs font-semibold uppercase tracking-wide text-[#64748B]">Categorías</h2>{matchingCategories.map((item) => <Link key={item.slug} href={`/?category=${encodeURIComponent(item.slug)}`} onClick={() => setSearchOpen(false)} className="block rounded-lg px-3 py-2 text-sm text-[#0F172A] hover:bg-[#F8FAFC]">{item.name}</Link>)}</>}
-        {matchingProviders.length > 0 && <><h2 className="mt-3 px-3 text-xs font-semibold uppercase tracking-wide text-[#64748B]">Proveedores</h2>{matchingProviders.map((item) => <Link key={item.slug} href={`/proveedor/${encodeURIComponent(item.slug)}`} onClick={() => setSearchOpen(false)} className="block rounded-lg px-3 py-2 hover:bg-[#F8FAFC]"><span className="block text-sm font-medium text-[#0F172A]">{item.business_name}</span><span className="mt-0.5 block text-xs text-[#64748B]">{[item.category_name, item.location_name].filter(Boolean).join(" · ")}</span></Link>)}</>}
+        {matchingProviders.length > 0 && <><h2 className="mt-3 px-3 text-xs font-semibold uppercase tracking-wide text-[#64748B]">Proveedores</h2>{matchingProviders.map((item) => <Link key={item.slug} href={`/proveedor/${encodeURIComponent(item.slug)}`} onClick={() => setSearchOpen(false)} className="block rounded-lg px-3 py-2 hover:bg-[#F8FAFC]"><span className="block text-sm font-medium text-[#0F172A]">{item.business_name}</span><span className="mt-0.5 block text-xs text-[#64748B]">{[item.category_name, item.location_name, item.coverage_names.length ? `Cobertura: ${item.coverage_names.join(", ")}` : ""].filter(Boolean).join(" · ")}</span></Link>)}</>}
         {matchingCategories.length === 0 && matchingProviders.length === 0 && <p className="px-3 py-2 text-sm text-[#64748B]">Sin coincidencias directas. Puedes buscar “{query.trim()}”.</p>}
       </>}
     </section>}

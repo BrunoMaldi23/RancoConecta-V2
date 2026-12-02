@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth/guards";
 const states = [["pending", "Pendientes"], ["approved", "Verificados"], ["rejected", "Rechazados"], ["suspended", "Suspendidos"]];
 
 export default async function AdminModerationPage({ searchParams }: { searchParams: Promise<{ estado?: string; q?: string; pagina?: string; resena_q?: string; resena_estado?: string; resena_pagina?: string; error?: string; actualizado?: string }> }) {
-  const [{ supabase }, search] = await Promise.all([requireAdmin(), searchParams]);
+  const [{ supabase }, search] = await Promise.all([requireAdmin("/admin/moderacion"), searchParams]);
   const selected = states.some(([value]) => value === search.estado) ? search.estado! : "pending";
   const query = search.q?.trim() ?? "";
   const pageSize = 20;

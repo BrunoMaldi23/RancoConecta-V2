@@ -10,7 +10,7 @@ export async function NavbarData() {
   await connection();
   let locations: { name: string; slug: string }[] = [];
   let categories: { name: string; slug: string }[] = [];
-  let providers: { business_name: string; slug: string; category_name: string; location_name: string }[] = [];
+  let providers: { business_name: string; slug: string; category_name: string; location_name: string; coverage_names: string[] }[] = [];
   let initialUserName: string | null = null;
   let initialAvatarUrl: string | null = null;
   let initialRole: string | null = null;
@@ -24,7 +24,7 @@ export async function NavbarData() {
       const [locationResult, categoryResult, providerResult] = await Promise.all([
         supabase.from("locations").select("id, name, slug").eq("is_active", true).order("sort_order"),
         supabase.from("categories").select("id, name, slug").eq("is_active", true).order("sort_order"),
-        supabase.from("providers").select("business_name, slug, category_id, main_location_id").eq("is_active", true).eq("verification_status", "approved").or(publicPlanVisibilityFilter()).order("business_name").limit(1000),
+        supabase.from("providers").select("business_name, slug, category_id, main_location_id, coverage_location_ids").eq("is_active", true).eq("verification_status", "approved").or(publicPlanVisibilityFilter()).order("business_name").limit(1000),
       ]);
       locations = (locationResult.data ?? []).map(({ name, slug }) => ({ name, slug }));
       categories = (categoryResult.data ?? []).map(({ name, slug }) => ({ name, slug }));
@@ -35,6 +35,7 @@ export async function NavbarData() {
         slug: item.slug,
         category_name: categoryNames.get(item.category_id) ?? "",
         location_name: locationNames.get(item.main_location_id) ?? "",
+        coverage_names: item.coverage_location_ids.map((id) => locationNames.get(id)).filter((name): name is string => Boolean(name)),
       }));
     } catch {
       // Navigation stays usable if the public location catalog is unavailable.

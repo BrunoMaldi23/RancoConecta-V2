@@ -5,7 +5,7 @@ import { DataUnavailable, Notice, PanelNav, WorkspaceFrame, WorkspaceHeader, Wor
 import { requireUser } from "@/lib/auth/guards";
 
 export default async function ProviderPlansPage({ searchParams }: { searchParams: Promise<{ pago?: string; modo?: string; error?: string; historial_pagina?: string }> }) {
-  const [{ supabase, user }, search] = await Promise.all([requireUser(), searchParams]);
+  const [{ supabase, user }, search] = await Promise.all([requireUser("/panel/planes"), searchParams]);
   const paymentPageSize = 20;
   const paymentPage = Math.max(1, Number.parseInt(search.historial_pagina ?? "1", 10) || 1);
   const [{ data: provider, error: providerError }, searchAgain] = await Promise.all([

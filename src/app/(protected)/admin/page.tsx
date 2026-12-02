@@ -11,7 +11,7 @@ function Stat({ title, value, icon }: { title: string; value: number | null; ico
 }
 
 export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ launch_payment?: string }> }) {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("/admin");
   const search = await searchParams;
   const [active, pending, quotes, reviews, events] = await Promise.all([
     supabase.from("providers").select("id", { count: "exact", head: true }).eq("is_active", true),

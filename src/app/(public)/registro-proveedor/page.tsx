@@ -6,6 +6,8 @@ import { requireUser } from "@/lib/auth/guards";
 import type { Database } from "@/types/database";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 
+export const metadata = { robots: { index: false, follow: false } };
+
 type Category = Database["public"]["Tables"]["categories"]["Row"];
 type Location = Database["public"]["Tables"]["locations"]["Row"];
 

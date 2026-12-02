@@ -13,7 +13,7 @@ function metricCount(result: { count: number | null; error: unknown }) { return 
 function metric(label: string, value: number | string | null, detail?: string) { return <article className="rounded-lg border border-[#E2E8F0] bg-white p-5"><p className="text-sm text-[#475569]">{label}</p><p className="mt-2 text-3xl font-semibold tabular-nums text-[#0F172A]">{value ?? "—"}</p>{detail && <p className="mt-1 text-xs text-[#64748B]">{detail}</p>}</article>; }
 
 export default async function ProviderPanelPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string }> }) {
-  const [{ supabase, user, profile }, search] = await Promise.all([requireUser(), searchParams]);
+  const [{ supabase, user, profile }, search] = await Promise.all([requireUser("/panel"), searchParams]);
   if (profile.role === "admin") {
     return <WorkspaceFrame width="max-w-[1120px]">
       <WorkspaceHeader title="Panel de administración" description="Tu sesión corresponde a una cuenta de administrador; no necesitas registrar una ficha de proveedor." />
@@ -40,12 +40,13 @@ export default async function ProviderPanelPage({ searchParams }: { searchParams
   const serviceRows = services.data ?? [];
   const quoteRows = quotes.data ?? [];
   const reviewRows = reviews.data ?? [];
-  const subscription = subscriptions.data;
+  const subscriptionCurrent = providerData?.subscription_status === "active" && Boolean(providerData.subscription_expires_at && new Date(providerData.subscription_expires_at) > new Date());
+  const effectivePlan = providerData?.plan_tier === "free" || subscriptionCurrent ? providerData.plan_tier : "free";
   const completedFields = providerData ? [providerData.business_name, providerData.description, providerData.category_id, providerData.main_location_id, providerData.phone_whatsapp, photoRows.length > 0, serviceRows.length > 0].filter(Boolean).length : 0;
   const completion = Math.round(completedFields / 7 * 100);
   const dataError = providerError || categories.error || locations.error || photos.error || services.error || quotes.error || reviews.error || subscriptions.error || viewCount.error || whatsappCount.error || quoteCount.error;
   const publicUrl = getSupabasePublicEnv()?.url;
-  const state = search.error ? <Notice tone="error">No pudimos guardar ese cambio. Revisa los datos y vuelve a intentarlo.</Notice> : search.actualizado ? <Notice tone="success">Cambios guardados.</Notice> : null;
+  const state = search.error === "photo_limit" ? <Notice tone="error">Puedes mantener hasta cinco fotografías en tu portafolio. Elimina una antes de subir otra.</Notice> : search.error === "photo" ? <Notice tone="error">Usa una imagen JPG, PNG o WebP de hasta 8 MB y vuelve a intentar.</Notice> : search.error === "validation" ? <Notice tone="error">Revisa los campos: el RUT, teléfono, categoría, localidad y zonas de cobertura deben ser válidos y estar disponibles.</Notice> : search.error ? <Notice tone="error">No pudimos guardar ese cambio. Revisa los datos y vuelve a intentarlo.</Notice> : search.actualizado ? <Notice tone="success">Cambios guardados.</Notice> : null;
 
   return <WorkspaceFrame width="max-w-[1360px]">
     <WorkspaceHeader title="Panel del proveedor" description={providerData ? `Administra la ficha de ${providerData.business_name}, sus servicios y solicitudes recibidas.` : "Consulta el estado de tu ficha de proveedor."} actions={providerData ? <Link href={`/proveedor/${providerData.slug}`} className="inline-flex items-center gap-2 rounded-md border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Ver ficha pública <ArrowUpRight size={16} /></Link> : undefined} />
@@ -55,13 +56,14 @@ export default async function ProviderPanelPage({ searchParams }: { searchParams
       <PanelNav kind="provider" />
       <div className="min-w-0 flex-1 space-y-7">
         <WorkspaceSection id="resumen" title={`Resumen de ${providerData.business_name}`} description="Actividad y estado actual de tu ficha, con datos registrados en RancoConecta.">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
             {metric("Completitud del perfil", `${completion}%`, "Calculada con datos y contenido de la ficha")}
             {metric("Visitas a la ficha", metricCount(viewCount), "Eventos profile_view registrados")}
             {metric("Clics en WhatsApp", metricCount(whatsappCount), "Eventos whatsapp_click registrados")}
-            {metric("Cotizaciones enviadas", metricCount(quoteCount), "Eventos quote_sent registrados")}
+            {metric("Cotizaciones recibidas", metricCount(quoteCount), "Solicitudes enviadas a tu ficha")}
+            {metric("Reseñas visibles", reviewRows.filter((review) => review.is_visible).length, "Reseñas publicadas en tu ficha")}
           </div>
-          <div className="mt-5 flex flex-wrap gap-3 border-t border-[#E2E8F0] pt-4 text-sm"><span className="inline-flex items-center gap-1.5 rounded-full bg-[#F8FAFC] px-3 py-1.5 text-[#475569]"><BadgeCheck size={16} className="text-[#15803D]" />{statusLabel[providerData.verification_status] ?? providerData.verification_status}</span><span className="rounded-full bg-[#F8FAFC] px-3 py-1.5 text-[#475569]">Plan: {subscription?.status === "active" ? subscription.plan_tier : providerData.plan_tier}</span>{subscription?.ends_at && <span className="px-2 py-1.5 text-[#64748B]">Vence {formatDate(subscription.ends_at)}</span>}<Link href="/panel/planes" className="font-semibold text-[#15803D] hover:underline">Revisar planes</Link></div>
+          <div className="mt-5 flex flex-wrap gap-3 border-t border-[#E2E8F0] pt-4 text-sm"><span className="inline-flex items-center gap-1.5 rounded-full bg-[#F8FAFC] px-3 py-1.5 text-[#475569]"><BadgeCheck size={16} className="text-[#15803D]" />{statusLabel[providerData.verification_status] ?? providerData.verification_status}</span><span className="rounded-full bg-[#F8FAFC] px-3 py-1.5 text-[#475569]">Plan: {effectivePlan === "free" ? "Base" : effectivePlan === "annual" ? "Anual" : "Semestral"}</span>{subscriptionCurrent && providerData.subscription_expires_at && <span className="px-2 py-1.5 text-[#64748B]">Vence {formatDate(providerData.subscription_expires_at)}</span>}<Link href="/panel/planes" className="font-semibold text-[#15803D] hover:underline">Revisar planes</Link></div>
         </WorkspaceSection>
 
         <WorkspaceSection id="ficha" title="Mi ficha y cobertura" description="Mantén al día la información que aparece en tu perfil público.">

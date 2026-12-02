@@ -3,15 +3,18 @@
 import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
-import { signInAction, signUpAction } from "@/app/actions/auth";
+import { resendSignupConfirmationAction, signInAction, signUpAction } from "@/app/actions/auth";
 
 export function LoginForm({ nextPath, registered, initialMode }: { nextPath: string; registered: boolean; initialMode: "signin" | "signup" }) {
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
   const [showPassword, setShowPassword] = useState(false);
   const [signInState, signIn, signInPending] = useActionState(signInAction, {});
   const [signUpState, signUp, signUpPending] = useActionState(signUpAction, {});
+  const [resendState, resend, resendPending] = useActionState(resendSignupConfirmationAction, {});
+  const [clock, setClock] = useState(() => Date.now());
   const state = mode === "signin" ? signInState : signUpState;
   const pending = mode === "signin" ? signInPending : signUpPending;
+  const resendSeconds = resendState.cooldownUntil ? Math.max(0, Math.ceil((resendState.cooldownUntil - clock) / 1000)) : 0;
 
   useEffect(() => {
     const redirectTo = signInState.redirectTo ?? signUpState.redirectTo;
@@ -20,12 +23,27 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
     }
   }, [signInState.redirectTo, signUpState.redirectTo]);
 
+  useEffect(() => {
+    if (!resendState.cooldownUntil || resendSeconds === 0) return;
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [resendState.cooldownUntil, resendSeconds]);
+
   if (mode === "signup" && signUpState.success && signUpState.requiresEmailConfirmation) {
     return <main className="flex flex-1 items-center justify-center px-4 py-10 md:px-6 md:py-14">
       <section role="status" aria-live="polite" className="flex w-full max-w-[480px] flex-col items-center gap-5 rounded-xl border border-[#E2E8F0] bg-white p-6 text-center shadow-[0_8px_28px_rgba(15,23,42,0.06)] md:p-8">
         <div className="flex size-12 items-center justify-center rounded-full bg-[#F0FDF4] text-[#15803D]"><CheckCircle2 size={26} /></div>
         <div><h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">Revisa tu correo para activar tu cuenta</h1><p className="mt-3 text-sm leading-6 text-[#475569]">Enviamos un enlace de confirmación a <strong className="break-all text-[#0F172A]">{signUpState.email}</strong>. Haz clic en ese enlace para activar tu cuenta y continuar.</p></div>
         <p className="text-sm text-[#64748B]">Si no aparece, revisa también las carpetas de Spam o Promociones.</p>
+        {resendState.error && <p role="alert" className="w-full rounded-md border border-red-200 bg-red-50 p-3 text-left text-sm text-red-800">{resendState.error}</p>}
+        {resendState.message && <p role="status" className="w-full rounded-md border border-[#BBF7D0] bg-[#F0FDF4] p-3 text-left text-sm text-[#14532D]">{resendState.message}</p>}
+        <form action={resend} className="w-full">
+          <input type="hidden" name="email" value={signUpState.email ?? ""} />
+          <input type="hidden" name="next" value={nextPath} />
+          <button type="submit" disabled={resendPending || resendSeconds > 0} className="w-full rounded-lg bg-[#15803D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-60">
+            {resendPending ? "Reenviando…" : resendSeconds > 0 ? `Reenviar en ${resendSeconds}s` : "Reenviar correo de confirmación"}
+          </button>
+        </form>
         <button type="button" onClick={() => setMode("signin")} className="w-full rounded-lg border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Volver a iniciar sesión</button>
       </section>
     </main>;

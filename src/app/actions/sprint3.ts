@@ -8,6 +8,15 @@ import { formString, requireAdmin, requireUser, uniqueStrings } from "@/lib/auth
 import { sendQuoteUpdate, sendReviewReply, sendVerificationNotice } from "@/lib/email/resend";
 
 const uuid = z.string().uuid();
+
+function isValidCompanyRut(value: string) {
+  const normalized = value.replace(/[.\s]/g, "").toUpperCase();
+  const match = normalized.match(/^(\d{7,8})-?([\dK])$/);
+  if (!match) return false;
+  const sum = match[1].split("").reverse().reduce((total, digit, index) => total + Number(digit) * (index % 6 + 2), 0);
+  const remainder = 11 - sum % 11;
+  return (remainder === 11 ? "0" : remainder === 10 ? "K" : String(remainder)) === match[2];
+}
 const profilePath = "/cuenta";
 const providerPath = "/panel";
 
@@ -23,14 +32,14 @@ async function recordAdminAction(session: Awaited<ReturnType<typeof requireAdmin
 }
 
 async function ownProvider() {
-  const session = await requireUser();
+  const session = await requireUser("/panel");
   const { data: provider } = await session.supabase.from("providers").select("id, owner_id, business_name").eq("owner_id", session.user.id).maybeSingle();
   if (!provider) redirect("/registro-proveedor");
   return { ...session, provider };
 }
 
 export async function removeSavedProviderAction(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireUser("/guardados");
   const id = uuid.safeParse(formString(formData, "provider_id"));
   if (!id.success) redirect("/guardados?error=invalid");
   const { error } = await supabase.from("saved_providers").delete().eq("user_id", user.id).eq("provider_id", id.data);
@@ -41,7 +50,7 @@ export async function removeSavedProviderAction(formData: FormData) {
 }
 
 export async function markNotificationReadAction(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireUser("/notificaciones");
   const id = uuid.safeParse(formString(formData, "notification_id"));
   if (!id.success) redirect("/notificaciones?error=invalid");
   const { error } = await supabase.from("notifications").update({ is_read: true }).eq("id", id.data).eq("user_id", user.id);
@@ -52,7 +61,7 @@ export async function markNotificationReadAction(formData: FormData) {
 }
 
 export async function markAllNotificationsReadAction() {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireUser("/notificaciones");
   const { error } = await supabase.from("notifications").update({ is_read: true }).eq("user_id", user.id).eq("is_read", false);
   if (error) redirect("/notificaciones?error=save");
   revalidatePath("/notificaciones");
@@ -61,7 +70,7 @@ export async function markAllNotificationsReadAction() {
 }
 
 export async function updateAccountAction(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireUser("/cuenta");
   const parsed = z.object({
     full_name: z.string().trim().min(2).max(120),
     phone_whatsapp: z.string().trim().max(24),
@@ -82,7 +91,7 @@ export async function updateAccountAction(formData: FormData) {
 }
 
 export async function deleteAccountAction(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireUser("/cuenta");
   if (formString(formData, "confirmation") !== "ELIMINAR") redirect(`${profilePath}?error=confirmation`);
 
   const { data: providers, error: providerError } = await supabase.from("providers").select("id").eq("owner_id", user.id);
@@ -116,7 +125,7 @@ export async function updateProviderAction(formData: FormData) {
     description: z.string().trim().min(20).max(2000),
     years_experience: z.coerce.number().int().min(0).max(80),
     phone_whatsapp: z.string().trim().regex(/^\+?[0-9\s().-]{8,20}$/),
-    rut_company: z.string().trim().max(20),
+    rut_company: z.string().trim().max(20).refine((value) => !value || isValidCompanyRut(value), "Ingresa un RUT válido."),
     emits_invoice: z.boolean(),
     coverage_location_ids: z.array(uuid).max(20),
   }).safeParse({
@@ -127,6 +136,15 @@ export async function updateProviderAction(formData: FormData) {
     coverage_location_ids: uniqueStrings(formData, "coverage_location_ids"),
   });
   if (!parsed.success) redirect(`${providerPath}?error=validation#ficha`);
+  const [category, mainLocation] = await Promise.all([
+    session.supabase.from("categories").select("id").eq("id", parsed.data.category_id).eq("is_active", true).maybeSingle(),
+    session.supabase.from("locations").select("id").eq("id", parsed.data.main_location_id).eq("is_active", true).maybeSingle(),
+  ]);
+  if (!category.data || !mainLocation.data) redirect(`${providerPath}?error=validation#ficha`);
+  if (parsed.data.coverage_location_ids.length) {
+    const { data: coverage } = await session.supabase.from("locations").select("id").eq("is_active", true).in("id", parsed.data.coverage_location_ids);
+    if (coverage?.length !== new Set(parsed.data.coverage_location_ids).size) redirect(`${providerPath}?error=validation#ficha`);
+  }
   const coverage = [...new Set([parsed.data.main_location_id, ...parsed.data.coverage_location_ids])];
   const { error } = await session.supabase.from("providers").update({
     business_name: parsed.data.business_name, category_id: parsed.data.category_id,
@@ -145,6 +163,9 @@ export async function uploadProviderPhotoAction(formData: FormData) {
   const session = await ownProvider();
   const file = formData.get("photo");
   if (!(file instanceof File) || file.size === 0 || file.size > 8 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) redirect(`${providerPath}?error=photo#portafolio`);
+  const { count, error: countError } = await session.supabase.from("provider_photos").select("id", { count: "exact", head: true }).eq("provider_id", session.provider.id);
+  if (countError) redirect(`${providerPath}?error=photo#portafolio`);
+  if ((count ?? 0) >= 5) redirect(`${providerPath}?error=photo_limit#portafolio`);
   const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
   const path = `${session.user.id}/${session.provider.id}/${crypto.randomUUID()}.${extension}`;
   const { error: uploadError } = await session.supabase.storage.from("portfolio").upload(path, file, { contentType: file.type, upsert: false });
@@ -274,7 +295,7 @@ export async function replyToReviewAction(formData: FormData) {
 }
 
 export async function moderateProviderAction(formData: FormData) {
-  const session = await requireAdmin();
+  const session = await requireAdmin("/admin/moderacion");
   const parsed = z.object({ id: uuid, decision: z.enum(["approve", "reject", "suspend"]), admin_notes: z.string().trim().max(1000) }).safeParse({ id: formString(formData, "provider_id"), decision: formString(formData, "decision"), admin_notes: formString(formData, "admin_notes") });
   if (!parsed.success) redirect("/admin/moderacion?error=validation");
   const values = parsed.data.decision === "approve"
@@ -297,7 +318,7 @@ export async function moderateProviderAction(formData: FormData) {
 }
 
 export async function moderateReviewAction(formData: FormData) {
-  const session = await requireAdmin();
+  const session = await requireAdmin("/admin/moderacion");
   const parsed = z.object({ id: uuid, visible: z.enum(["true", "false"]) }).safeParse({ id: formString(formData, "review_id"), visible: formString(formData, "visible") });
   if (!parsed.success) redirect("/admin/moderacion?error=validation");
   const visible = parsed.data.visible === "true";
@@ -311,7 +332,7 @@ export async function moderateReviewAction(formData: FormData) {
 }
 
 export async function approveLaunchActivationAction(formData: FormData) {
-  const session = await requireAdmin();
+  const session = await requireAdmin("/admin");
   const requestId = uuid.safeParse(formString(formData, "request_id"));
   if (!requestId.success) redirect("/admin?launch_payment=invalid");
   let adminClient: ReturnType<typeof createAdminClient>;
@@ -327,7 +348,7 @@ const locationSchema = z.object({ id: z.string().uuid().optional(), name: z.stri
 const categorySchema = z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(2).max(100), description: z.string().trim().max(500), icon_name: z.string().trim().min(1).max(40), subcategories: z.string().max(1000), sort_order: z.coerce.number().int().min(0).max(10000), is_active: z.boolean() });
 
 export async function saveLocationAction(formData: FormData) {
-  const session = await requireAdmin();
+  const session = await requireAdmin("/admin/ubicaciones");
   const idText = formString(formData, "id");
   const parsed = locationSchema.safeParse({ id: idText || undefined, name: formString(formData, "name"), zone: formString(formData, "zone"), sort_order: formString(formData, "sort_order"), is_active: formData.get("is_active") === "on" });
   if (!parsed.success) redirect("/admin/ubicaciones?error=validation");
@@ -343,7 +364,7 @@ export async function saveLocationAction(formData: FormData) {
 }
 
 export async function saveCategoryAction(formData: FormData) {
-  const session = await requireAdmin();
+  const session = await requireAdmin("/admin/categorias");
   const idText = formString(formData, "id");
   const parsed = categorySchema.safeParse({ id: idText || undefined, name: formString(formData, "name"), description: formString(formData, "description"), icon_name: formString(formData, "icon_name") || "Briefcase", subcategories: formString(formData, "subcategories"), sort_order: formString(formData, "sort_order"), is_active: formData.get("is_active") === "on" });
   if (!parsed.success) redirect("/admin/categorias?error=validation");

@@ -24,7 +24,15 @@ export async function POST(request: Request) {
   if (!provider) return NextResponse.json({ error: "Registra primero una ficha de proveedor." }, { status: 403 });
   const active = provider.subscription_status === "active" && Boolean(provider.subscription_expires_at && new Date(provider.subscription_expires_at) > new Date());
   if (active) return NextResponse.json({ error: "Tu membresía ya está activa y vigente." }, { status: 409 });
-  const { data: openRequest, error: openRequestError } = await supabase.from("subscription_payments").select("id, status").eq("provider_id", provider.id).in("status", ["pending_activation", "pending", "in_process"]).limit(1).maybeSingle();
+  let admin: ReturnType<typeof createAdminClient> | null = null;
+  try { admin = createAdminClient(); } catch { /* El modo lanzamiento puede operar con RLS sin clave de servicio. */ }
+  if (admin) {
+    const staleBefore = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const { error: expireError } = await admin.from("subscription_payments").update({ status: "expired" })
+      .eq("provider_id", provider.id).in("status", ["pending", "in_process"]).lt("created_at", staleBefore);
+    if (expireError) return NextResponse.json({ error: "No pudimos actualizar un checkout vencido. Inténtalo de nuevo." }, { status: 503 });
+  }
+  const { data: openRequest, error: openRequestError } = await supabase.from("subscription_payments").select("id, status, created_at").eq("provider_id", provider.id).in("status", ["pending_activation", "pending", "in_process"]).limit(1).maybeSingle();
   if (openRequestError) return NextResponse.json({ error: "No pudimos comprobar si tienes otra solicitud pendiente." }, { status: 503 });
   if (openRequest) return NextResponse.json({ error: openRequest.status === "pending_activation" ? "Ya tienes una solicitud de lanzamiento pendiente de aprobación." : "Ya tienes un pago pendiente de confirmación." }, { status: 409 });
   const planTier = parsed.data.plan === "anual" ? "annual" : "semiannual";
@@ -42,8 +50,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ mode: "launch_free", message: "Modo lanzamiento activo: solicitud de plan registrada." });
   }
   const origin = getSiteOrigin();
-  let admin: ReturnType<typeof createAdminClient>;
-  try { admin = createAdminClient(); } catch { return NextResponse.json({ error: "Falta configurar el servicio de pagos." }, { status: 503 }); }
+  if (!admin) return NextResponse.json({ error: "Falta configurar el servicio de pagos." }, { status: 503 });
   const { data: paymentRequest, error: paymentInsertError } = await admin.from("subscription_payments").insert({
     provider_id: provider.id, user_id: user.id, plan_type: planTier, amount_clp: amount, status: "pending",
     billing_rut: parsed.data.billing_rut || null, billing_business_name: parsed.data.billing_business_name || null,

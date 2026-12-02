@@ -6,7 +6,7 @@ const pageSize = 50;
 
 export default async function AdminAuditPage({ searchParams }: { searchParams: Promise<{ estado?: string; q?: string; pagina?: string }> }) {
   const filters = await searchParams;
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdmin("/admin/auditoria");
   const query = filters.q?.trim() ?? "";
   const safeQuery = query.replace(/[^\p{L}\p{N}\s_-]/gu, "").trim();
   const page = Math.max(1, Number.parseInt(filters.pagina ?? "1", 10) || 1);

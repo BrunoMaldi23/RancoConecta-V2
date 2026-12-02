@@ -4,7 +4,7 @@ import { DataUnavailable, Field, Notice, PanelNav, SubmitButton, TextAreaField, 
 import { requireAdmin } from "@/lib/auth/guards";
 
 export default async function AdminCategoriesPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string }> }) {
-  const [{ supabase }, search] = await Promise.all([requireAdmin(), searchParams]);
+  const [{ supabase }, search] = await Promise.all([requireAdmin("/admin/categorias"), searchParams]);
   const { data: categories, error } = await supabase.from("categories").select("*").order("sort_order");
   return <WorkspaceFrame width="max-w-[1360px]">
     <WorkspaceHeader title="Categorías" description="Organiza los rubros para que clientes y proveedores encuentren servicios de la cuenca." />

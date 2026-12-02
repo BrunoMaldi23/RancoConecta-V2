@@ -35,7 +35,7 @@ function filterHref(search: SearchValues, changes: Record<string, string | null>
   return query ? `/?${query}` : "/";
 }
 
-function ProviderCard({ provider, location, category, photoUrl, initiallySaved, returnPath, eagerImage }: { provider: Provider; location?: Location; category?: Category; photoUrl?: string; initiallySaved: boolean; returnPath: string; eagerImage: boolean }) {
+function ProviderCard({ provider, location, category, photoUrl, initiallySaved, returnPath, eagerImage, coverageLocation }: { provider: Provider; location?: Location; category?: Category; photoUrl?: string; initiallySaved: boolean; returnPath: string; eagerImage: boolean; coverageLocation?: Location }) {
   return <article className="group min-w-0 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white transition-shadow hover:shadow-[0_8px_26px_rgba(15,23,42,0.09)]">
     <div className="relative min-w-0"><Link prefetch={false} href={`/proveedor/${provider.slug}`} className="block min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#15803D]">
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
@@ -46,6 +46,7 @@ function ProviderCard({ provider, location, category, photoUrl, initiallySaved, 
         <div className="flex min-w-0 items-start justify-between gap-2"><h2 className="line-clamp-1 min-w-0 flex-1 font-semibold text-[#0F172A]">{provider.business_name}</h2><span className="flex shrink-0 items-center gap-1 text-sm font-medium text-[#0F172A]"><Star size={15} fill="#D97706" stroke="#D97706" />{provider.rating_avg.toFixed(1)}</span></div>
         <p className="mt-1 line-clamp-1 text-sm text-[#475569]">{category?.name ?? "Servicio local"}</p>
         <p className="mt-3 flex min-w-0 items-center gap-1.5 text-xs text-[#475569]"><MapPin size={14} className="shrink-0" /><span className="line-clamp-1 min-w-0 flex-1 truncate">{location?.name ?? "Cuenca del Ranco"}</span>{provider.emits_invoice && <><span aria-hidden="true" className="shrink-0">·</span><FileText size={13} className="shrink-0" /><span className="shrink-0">Emite factura</span></>}</p>
+        {coverageLocation && <p className="mt-1 line-clamp-1 text-[11px] font-medium text-[#15803D]">Atiende en {coverageLocation.name} por zona de cobertura</p>}
         <p className="mt-3 line-clamp-2 min-h-10 break-words text-sm leading-5 text-[#475569]">{provider.description || "Conoce los servicios y la experiencia de este proveedor local."}</p>
       </div>
     </Link><div className="absolute right-3 top-3"><SaveProviderButton providerId={provider.id} initiallySaved={initiallySaved} returnPath={returnPath} /></div></div>
@@ -140,8 +141,10 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
   const matched = providers.filter((provider) => {
     const providerCategory = categoryById.get(provider.category_id);
     const providerLocation = locationById.get(provider.main_location_id);
-    const matchesText = !query || `${provider.business_name} ${provider.description} ${providerCategory?.name ?? ""} ${providerLocation?.name ?? ""}`.toLocaleLowerCase("es").includes(query);
-    return matchesText && (!category || provider.category_id === category.id) && (!location || provider.main_location_id === location.id) && (!verifiedOnly || provider.is_verified) && (!invoiceOnly || provider.emits_invoice);
+    const coverageNames = provider.coverage_location_ids.map((id) => locationById.get(id)?.name ?? "").join(" ");
+    const matchesText = !query || `${provider.business_name} ${provider.description} ${providerCategory?.name ?? ""} ${providerLocation?.name ?? ""} ${coverageNames}`.toLocaleLowerCase("es").includes(query);
+    const matchesLocation = !location || provider.main_location_id === location.id || provider.coverage_location_ids.includes(location.id);
+    return matchesText && (!category || provider.category_id === category.id) && matchesLocation && (!verifiedOnly || provider.is_verified) && (!invoiceOnly || provider.emits_invoice);
   });
 
   return <main className="mx-auto w-full max-w-[1360px] flex-1 px-0 pb-12 md:px-8 xl:px-10">
@@ -161,7 +164,8 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
         const currentParams = new URLSearchParams();
         for (const [key, value] of Object.entries(search)) { const item = first(value); if (item) currentParams.set(key, item); }
         const returnPath = currentParams.size ? `/?${currentParams.toString()}` : "/";
-        return <ProviderCard key={provider.id} provider={provider} location={locationById.get(provider.main_location_id)} category={categoryById.get(provider.category_id)} photoUrl={storageUrl} initiallySaved={savedIds.has(provider.id)} returnPath={returnPath} eagerImage={index === 0} />;
+        const matchedByCoverage = location && provider.main_location_id !== location.id && provider.coverage_location_ids.includes(location.id) ? location : undefined;
+        return <ProviderCard key={provider.id} provider={provider} location={locationById.get(provider.main_location_id)} category={categoryById.get(provider.category_id)} photoUrl={storageUrl} initiallySaved={savedIds.has(provider.id)} returnPath={returnPath} eagerImage={index === 0} coverageLocation={matchedByCoverage} />;
       })} />}
   </main>;
 }

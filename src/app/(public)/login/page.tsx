@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/LoginForm";
 
+export const metadata = { robots: { index: false, follow: false } };
+
 type LoginSearch = { [key: string]: string | string[] | undefined };
 const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
 const safeNext = (value: string | undefined) => value?.startsWith("/") && !value.startsWith("//") && !value.includes("\\") ? value : "/";

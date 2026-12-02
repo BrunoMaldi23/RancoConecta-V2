@@ -4,7 +4,7 @@ import { DataUnavailable, Field, Notice, PanelNav, SubmitButton, WorkspaceFrame,
 import { requireAdmin } from "@/lib/auth/guards";
 
 export default async function AdminLocationsPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string }> }) {
-  const [{ supabase }, search] = await Promise.all([requireAdmin(), searchParams]);
+  const [{ supabase }, search] = await Promise.all([requireAdmin("/admin/ubicaciones"), searchParams]);
   const { data: locations, error } = await supabase.from("locations").select("*").order("sort_order");
   return <WorkspaceFrame width="max-w-[1360px]">
     <WorkspaceHeader title="Ubicaciones" description="Administra comunas y sectores disponibles en la cuenca del Lago Ranco." />

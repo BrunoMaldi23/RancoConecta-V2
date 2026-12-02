@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { RecoveryForm } from "@/components/auth/RecoveryForm";
 
+export const metadata = { robots: { index: false, follow: false } };
+
 type RecoverySearch = { [key: string]: string | string[] | undefined };
 async function RecoveryContent({ searchParams }: { searchParams: Promise<RecoverySearch> }) {
   const params = await searchParams;

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/guards";
 
 export async function updateAvatarAction(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireUser("/cuenta");
   const file = formData.get("avatar");
   if (!(file instanceof File) || !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) redirect("/cuenta?error=avatar");
   const path = `${user.id}/${crypto.randomUUID()}.${file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"}`;

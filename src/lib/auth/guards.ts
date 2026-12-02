@@ -13,12 +13,12 @@ export async function requireUser(nextPath?: string) {
     .eq("id", user.id)
     .maybeSingle();
 
-  if (profileError || !profile) redirect("/login");
+  if (profileError || !profile) redirect(nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login");
   return { supabase, user, profile };
 }
 
-export async function requireAdmin() {
-  const session = await requireUser();
+export async function requireAdmin(nextPath = "/admin") {
+  const session = await requireUser(nextPath);
   if (session.profile.role !== "admin") redirect("/");
   return session;
 }
