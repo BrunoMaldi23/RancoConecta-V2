@@ -8,10 +8,10 @@ import { resendSignupConfirmationAction, signInAction, signUpAction } from "@/ap
 
 function AuthCardLayout({ children, mode }: { children: ReactNode; mode: "signin" | "signup" }) {
   return <div className="mx-auto flex w-full min-w-0 flex-1 items-start justify-center px-4 py-5 sm:px-6 sm:py-8 lg:items-center lg:px-8 lg:py-0">
-    <div className="grid w-full max-w-[1080px] min-w-0 grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm lg:grid-cols-2">
+    <div className="grid w-full max-w-[1080px] min-w-0 grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm lg:min-h-[600px] lg:grid-cols-2">
       <section className="min-w-0 bg-emerald-50/45">
         <div className="relative h-44 overflow-hidden sm:h-56 lg:h-60">
-          <Image src="/images/cuenca-lago-ranco.svg" alt="Paisaje ilustrado de montañas y lago en la cuenca del Ranco" fill priority unoptimized sizes="(max-width: 1023px) 100vw, 540px" className="object-cover" />
+          <Image src="/images/portada.png" alt="Paisaje del Lago Ranco y las montañas de su cuenca" fill priority sizes="(max-width: 1023px) 100vw, 540px" className="object-cover" />
         </div>
         <div className="p-5 sm:p-7 lg:p-8">
           <div className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-[#E2E8F0] bg-white/90 px-3 py-1.5 text-xs font-semibold text-[#15803D]"><MapPin size={15} aria-hidden="true" /> Cuenca del Lago Ranco</div>
@@ -21,7 +21,7 @@ function AuthCardLayout({ children, mode }: { children: ReactNode; mode: "signin
           <p className="mt-5 text-xs leading-5 text-[#64748B]">Futrono · Lago Ranco · Llifén · Riñinahue · Bahía Coique</p>
         </div>
       </section>
-      <section className="min-w-0 bg-white p-5 sm:p-7 lg:p-6">{children}</section>
+      <section className="flex min-w-0 flex-col justify-center bg-white p-5 sm:p-7 lg:min-h-[600px] lg:p-6">{children}</section>
     </div>
   </div>;
 }
@@ -36,6 +36,14 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
   const state = mode === "signin" ? signInState : signUpState;
   const pending = mode === "signin" ? signInPending : signUpPending;
   const resendSeconds = resendState.cooldownUntil ? Math.max(0, Math.ceil((resendState.cooldownUntil - clock) / 1000)) : 0;
+
+  function changeMode(nextMode: "signin" | "signup") {
+    setMode(nextMode);
+    const url = new URL(window.location.href);
+    if (nextMode === "signup") url.searchParams.set("tab", "signup");
+    else url.searchParams.delete("tab");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }
 
   useEffect(() => {
     const redirectTo = signInState.redirectTo ?? signUpState.redirectTo;
@@ -64,15 +72,15 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
             {resendPending ? "Reenviando…" : resendSeconds > 0 ? `Reenviar en ${resendSeconds}s` : "Reenviar correo de confirmación"}
           </button>
         </form>
-        <button type="button" onClick={() => setMode("signin")} className="w-full rounded-lg border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Volver a iniciar sesión</button>
+        <button type="button" onClick={() => changeMode("signin")} className="w-full rounded-lg border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Volver a iniciar sesión</button>
       </div></AuthCardLayout>;
   }
 
   return <AuthCardLayout mode={mode}><div className="flex w-full min-w-0 flex-col gap-5 lg:gap-3">
       <header><h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">{mode === "signin" ? "Bienvenido de nuevo" : "Crea tu cuenta"}</h1><p className="mt-1 text-sm leading-5 text-[#475569]">{mode === "signin" ? "Ingresa a tu cuenta de RancoConecta." : "Comienza a conectar con tu comunidad."}</p></header>
       <div role="tablist" aria-label="Acceso" className="grid grid-cols-2 rounded-lg bg-[#F8FAFC] p-1">
-        <button type="button" role="tab" aria-selected={mode === "signin"} onClick={() => setMode("signin")} className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === "signin" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}>Iniciar sesión</button>
-        <button type="button" role="tab" aria-selected={mode === "signup"} onClick={() => setMode("signup")} className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === "signup" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}>Crear cuenta</button>
+        <button type="button" role="tab" aria-selected={mode === "signin"} onClick={() => changeMode("signin")} className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === "signin" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}>Iniciar sesión</button>
+        <button type="button" role="tab" aria-selected={mode === "signup"} onClick={() => changeMode("signup")} className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === "signup" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}>Crear cuenta</button>
       </div>
       {registered && mode === "signin" && <p role="status" className="rounded-md border border-[#BBF7D0] bg-[#F0FDF4] p-3 text-sm text-[#14532D]">Cuenta confirmada. Inicia sesión para continuar.</p>}
       {state.error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">{state.error}</p>}
@@ -85,6 +93,6 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
         <input type="hidden" name="next" value={nextPath} />
         <button type="submit" disabled={pending} className="mt-1 w-full rounded-lg bg-[#15803D] py-3 font-semibold text-white transition-colors hover:bg-[#166534] disabled:cursor-wait disabled:opacity-60">{pending ? (mode === "signin" ? "Ingresando…" : "Creando cuenta…") : mode === "signin" ? "Iniciar sesión" : "Crear cuenta"}</button>
       </form>
-      <p className="text-center text-sm text-[#475569]">{mode === "signin" ? "¿No tienes una cuenta? " : "¿Ya tienes cuenta? "}<button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")} className="font-semibold text-[#15803D] hover:underline">{mode === "signin" ? "Regístrate" : "Inicia sesión"}</button></p>
+      <p className="text-center text-sm text-[#475569]">{mode === "signin" ? "¿No tienes una cuenta? " : "¿Ya tienes cuenta? "}<button type="button" onClick={() => changeMode(mode === "signin" ? "signup" : "signin")} className="font-semibold text-[#15803D] hover:underline">{mode === "signin" ? "Regístrate" : "Inicia sesión"}</button></p>
     </div></AuthCardLayout>;
 }
