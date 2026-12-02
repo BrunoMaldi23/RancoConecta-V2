@@ -53,7 +53,9 @@ export async function NavbarData() {
       ]);
       initialUserName = profile?.full_name?.trim() || user.email || "Mi cuenta";
       initialRole = profile?.role ?? null;
-      initialHasProvider = providerError ? profile?.role === "provider" : Boolean(provider);
+      // Check ownership directly, regardless of publication or subscription state.
+      // The provider role remains a safe fallback if the owner-scoped read is unavailable.
+      initialHasProvider = Boolean(provider) || (Boolean(providerError) && profile?.role === "provider");
       initialAvatarUrl = profile?.avatar_url ?? null;
       initialUnreadCount = notifications.error ? null : notifications.count ?? 0;
     }

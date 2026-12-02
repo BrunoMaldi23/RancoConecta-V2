@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Check, ChevronDown, FileText, MapPin, Search, Star } from "lucide-react";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { CategoryCarousel } from "@/components/providers/CategoryCarousel";
@@ -41,9 +42,9 @@ function ProviderCard({ provider, location, category, photoUrl, initiallySaved, 
         <SafeProviderImage key={photoUrl ?? "no-photo"} src={photoUrl} alt={provider.business_name} categoryIcon={category?.icon_name} eager={eagerImage} />
         {provider.is_verified && <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#14532D] shadow-sm"><Check size={13} strokeWidth={2.5} /> Verificado</span>}
       </div>
-      <div className="min-w-0 p-4">
-        <div className="flex min-w-0 items-start justify-between gap-2"><h2 className="line-clamp-1 min-w-0 flex-1 break-all font-semibold text-[#0F172A]">{provider.business_name}</h2><span className="flex shrink-0 items-center gap-1 text-sm font-medium text-[#0F172A]"><Star size={15} fill="#D97706" stroke="#D97706" />{provider.rating_avg.toFixed(1)}</span></div>
-        <p className="mt-1 line-clamp-1 break-all text-sm text-[#475569]">{category?.name ?? "Servicio local"}</p>
+        <div className="min-w-0 p-4">
+        <div className="flex min-w-0 items-start justify-between gap-2"><h2 className="line-clamp-1 min-w-0 flex-1 font-semibold text-[#0F172A]">{provider.business_name}</h2><span className="flex shrink-0 items-center gap-1 text-sm font-medium text-[#0F172A]"><Star size={15} fill="#D97706" stroke="#D97706" />{provider.rating_avg.toFixed(1)}</span></div>
+        <p className="mt-1 line-clamp-1 text-sm text-[#475569]">{category?.name ?? "Servicio local"}</p>
         <p className="mt-3 flex min-w-0 items-center gap-1.5 text-xs text-[#475569]"><MapPin size={14} className="shrink-0" /><span className="line-clamp-1 min-w-0 flex-1 truncate">{location?.name ?? "Cuenca del Ranco"}</span>{provider.emits_invoice && <><span aria-hidden="true" className="shrink-0">·</span><FileText size={13} className="shrink-0" /><span className="shrink-0">Emite factura</span></>}</p>
         <p className="mt-3 line-clamp-2 min-h-10 break-words text-sm leading-5 text-[#475569]">{provider.description || "Conoce los servicios y la experiencia de este proveedor local."}</p>
       </div>
@@ -62,6 +63,14 @@ function EmptyState({ filtered, showProviderRegistration }: { filtered: boolean;
 
 async function CatalogContent({ searchParams }: { searchParams: Promise<SearchValues> }) {
   const search = await searchParams;
+  if (first(search.code)) {
+    const callbackParams = new URLSearchParams();
+    for (const [key, value] of Object.entries(search)) {
+      const item = first(value);
+      if (item !== undefined) callbackParams.set(key, item);
+    }
+    redirect(`/auth/callback?${callbackParams.toString()}`);
+  }
   const query = (first(search.q) ?? "").trim().toLocaleLowerCase("es");
   const categorySlug = first(search.category) ?? "";
   const locationSlug = first(search.location) ?? "";

@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
 
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     const target = error ? new URL("/login?error=confirmation", request.url) : new URL(destination, request.url);
+    if (error && destination !== "/") target.searchParams.set("next", destination);
     const response = NextResponse.redirect(target);
     refreshedCookies.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
     return response;
@@ -32,5 +33,6 @@ export async function GET(request: NextRequest) {
 
   const failed = new URL("/login", request.url);
   failed.searchParams.set("error", "confirmation");
+  if (destination !== "/") failed.searchParams.set("next", destination);
   return NextResponse.redirect(failed);
 }
