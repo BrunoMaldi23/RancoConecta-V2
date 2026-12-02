@@ -1,9 +1,27 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { CheckCircle2, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, LockKeyhole, Mail, MapPin, UserRound } from "lucide-react";
 import { resendSignupConfirmationAction, signInAction, signUpAction } from "@/app/actions/auth";
+
+function BrandStory() {
+  return <section className="order-1 min-w-0 lg:col-span-6 lg:flex lg:flex-col lg:justify-center" aria-label="RancoConecta, la cuenca que conecta">
+    <div className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#15803D]"><MapPin size={15} aria-hidden="true" /> Cuenca del Lago Ranco</div>
+    <h2 className="max-w-xl text-4xl font-semibold leading-[1.08] tracking-tight text-[#0F172A] sm:text-5xl lg:text-[3.5rem]">Un lugar.<br /><span className="text-[#15803D]">Mil formas de vivirlo.</span></h2>
+    <p className="mt-5 max-w-lg text-base leading-7 text-[#475569] sm:text-lg sm:leading-8">Descubre dónde quedarte, qué hacer y con quién conectar en la cuenca del Ranco. Personas, comercios y oficios hacen única esta tierra.</p>
+    <p className="mt-5 max-w-md border-l-2 border-[#15803D] pl-3 text-sm leading-6 text-[#64748B]">Tus datos, solo cuando quieras conectar.</p>
+  </section>;
+}
+
+function AuthLayout({ children }: { children: ReactNode }) {
+  return <main className="flex min-w-0 flex-1 items-center justify-center">
+    <div className="mx-auto grid w-full max-w-[1160px] min-w-0 grid-cols-1 items-center gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-12">
+      <BrandStory />
+      {children}
+    </div>
+  </main>;
+}
 
 export function LoginForm({ nextPath, registered, initialMode }: { nextPath: string; registered: boolean; initialMode: "signin" | "signup" }) {
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
@@ -30,8 +48,7 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
   }, [resendState.cooldownUntil, resendSeconds]);
 
   if (mode === "signup" && signUpState.success && signUpState.requiresEmailConfirmation) {
-    return <main className="flex flex-1 items-center justify-center px-4 py-10 md:px-6 md:py-14">
-      <section role="status" aria-live="polite" className="flex w-full max-w-[480px] flex-col items-center gap-5 rounded-xl border border-[#E2E8F0] bg-white p-6 text-center shadow-[0_8px_28px_rgba(15,23,42,0.06)] md:p-8">
+    return <AuthLayout><section role="status" aria-live="polite" className="order-2 flex w-full min-w-0 flex-col items-center gap-5 rounded-2xl border border-slate-200/90 bg-white p-6 text-center shadow-sm sm:p-8 lg:col-span-6">
         <div className="flex size-12 items-center justify-center rounded-full bg-[#F0FDF4] text-[#15803D]"><CheckCircle2 size={26} /></div>
         <div><h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">Revisa tu correo para activar tu cuenta</h1><p className="mt-3 text-sm leading-6 text-[#475569]">Enviamos un enlace de confirmación a <strong className="break-all text-[#0F172A]">{signUpState.email}</strong>. Haz clic en ese enlace para activar tu cuenta y continuar.</p></div>
         <p className="text-sm text-[#64748B]">Si no aparece, revisa también las carpetas de Spam o Promociones.</p>
@@ -45,13 +62,11 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
           </button>
         </form>
         <button type="button" onClick={() => setMode("signin")} className="w-full rounded-lg border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Volver a iniciar sesión</button>
-      </section>
-    </main>;
+      </section></AuthLayout>;
   }
 
-  return <main className="flex flex-1 items-center justify-center px-4 py-10 md:px-6 md:py-14">
-    <section className="flex w-full max-w-[440px] flex-col gap-6 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-[0_8px_28px_rgba(15,23,42,0.06)] md:p-8">
-      <header><div className="flex size-11 items-center justify-center rounded-full border border-[#E2E8F0] bg-[#F8FAFC] text-[#15803D]"><LockKeyhole size={20} /></div><h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#0F172A]">{mode === "signin" ? "Inicia sesión en RancoConecta" : "Crea tu cuenta"}</h1><p className="mt-2 text-sm leading-6 text-[#475569]">{mode === "signin" ? "Conecta con comercios, oficios y servicios locales de la cuenca del Ranco." : "Descubre dónde quedarte, qué hacer y con quién conectar en la cuenca del Ranco."}</p>{mode === "signup" && <p className="mt-2 text-xs leading-5 text-[#64748B]">Tus datos, solo cuando quieras conectar.</p>}</header>
+  return <AuthLayout><section className="order-2 flex w-full min-w-0 flex-col gap-6 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm sm:p-8 lg:col-span-6">
+      <header><div className="flex size-11 items-center justify-center rounded-full border border-[#E2E8F0] bg-[#F8FAFC] text-[#15803D]"><LockKeyhole size={20} /></div><h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#0F172A]">{mode === "signin" ? "Inicia sesión" : "Crea tu cuenta"}</h1></header>
       <div role="tablist" aria-label="Acceso" className="grid grid-cols-2 rounded-lg bg-[#F8FAFC] p-1">
         <button type="button" role="tab" aria-selected={mode === "signin"} onClick={() => setMode("signin")} className={`rounded-md px-3 py-2.5 text-sm font-semibold ${mode === "signin" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}>Iniciar sesión</button>
         <button type="button" role="tab" aria-selected={mode === "signup"} onClick={() => setMode("signup")} className={`rounded-md px-3 py-2.5 text-sm font-semibold ${mode === "signup" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}>Crear cuenta</button>
@@ -68,7 +83,5 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
         <button type="submit" disabled={pending} className="mt-1 w-full rounded-lg bg-[#15803D] py-3 font-semibold text-white transition-colors hover:bg-[#166534] disabled:cursor-wait disabled:opacity-60">{pending ? (mode === "signin" ? "Ingresando…" : "Creando cuenta…") : mode === "signin" ? "Iniciar sesión" : "Crear cuenta"}</button>
       </form>
       <p className="text-center text-sm text-[#475569]">{mode === "signin" ? "¿Aún no tienes cuenta? " : "¿Ya tienes cuenta? "}<button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")} className="font-semibold text-[#15803D] hover:underline">{mode === "signin" ? "Regístrate" : "Inicia sesión"}</button></p>
-      <p className="text-center text-xs leading-5 text-[#64748B]">Hay lugares que conectan y personas y servicios que hacen única la cuenca.</p>
-    </section>
-  </main>;
+    </section></AuthLayout>;
 }
