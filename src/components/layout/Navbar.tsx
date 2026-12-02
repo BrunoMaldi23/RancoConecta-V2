@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Menu, UserRound, X } from "lucide-react";
+import { Bell, Bookmark, ClipboardCheck, LayoutDashboard, LogIn, MapPin, Menu, ScrollText, ShieldCheck, Store, Tags, UserRound, X } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { NavbarSearch, type SearchCategory, type SearchLocation, type SearchProvider } from "@/components/layout/NavbarSearch";
 import { SignOutButton } from "@/components/auth/SignOutButton";
@@ -40,7 +40,7 @@ export function Navbar({ locations, categories, providers, initialUserName, init
 
   const adminLinks: [string, string][] = [["Administración", "/admin"], ["Moderación", "/admin/moderacion"], ["Categorías", "/admin/categorias"], ["Ubicaciones", "/admin/ubicaciones"], ["Auditoría", "/admin/auditoria"]];
   const accountLinks: [string, string][] = isAdmin
-    ? [...adminLinks, ["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"]]
+    ? [["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"]]
     : isAuthenticated
       ? [["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"], ...(hasProvider ? [["Panel de proveedor", "/panel"] as [string, string]] : [])]
       : [["Iniciar sesión", "/login"], ["Crear cuenta", "/login?tab=signup"]];
@@ -75,14 +75,32 @@ export function Navbar({ locations, categories, providers, initialUserName, init
       <BrandLogo priority className="shrink-0" />
       {!isAdminArea && <NavbarSearch variant="desktop" locations={locations} categories={categories} providers={providers} />}
       <div className="hidden shrink-0 items-center gap-3 lg:flex">
-        {isAdmin ? <Link href="/admin" className="rounded-full bg-[#15803D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#166534]">Administración</Link> : canRegisterProvider && <Link href={providerCtaHref} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] hover:text-[#15803D]">{providerCtaLabel}</Link>}
+        {isAdmin ? <Link href="/admin" className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200/90 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-100/80"><ShieldCheck size={14} strokeWidth={1.8} />Administración</Link> : canRegisterProvider && <Link href={providerCtaHref} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] hover:text-[#15803D]">{providerCtaLabel}</Link>}
         <div ref={profileMenuRef} className="relative">
           <button type="button" aria-label="Menú de usuario" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)} className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] py-1.5 pl-3 pr-2 hover:shadow-sm"><Menu size={19} className="text-[#475569]" /><span className="relative flex size-7 items-center justify-center overflow-hidden rounded-full bg-[#0F172A] text-white">{initialAvatarUrl ? <Image src={initialAvatarUrl} alt="" fill sizes="28px" unoptimized className="object-cover" /> : <UserRound size={16} />}</span></button>
-          {profileOpen && <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-lg">
-            <p className="px-3 py-2 text-sm text-[#475569]">{userName ? `Hola, ${userName}` : "Bienvenido a RancoConecta"}</p>
-            {accountLinks.map(([label, href]) => <Link key={href} onClick={() => setProfileOpen(false)} href={href} className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium hover:bg-[#F8FAFC] ${isAdmin && href === "/admin" ? "font-semibold text-[#15803D]" : "text-[#0F172A]"}`}>{label}{href === "/notificaciones" && unreadCount !== null && unreadCount > 0 && <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-xs font-semibold text-[#14532D]">{unreadCount}</span>}</Link>)}
-            {canRegisterProvider && !hasProvider && <Link onClick={() => setProfileOpen(false)} href={providerCtaHref} className="block rounded-lg px-3 py-2 text-sm font-medium text-[#15803D] hover:bg-[#F8FAFC]">{providerCtaLabel}</Link>}
-            {isAuthenticated && <div className="mt-1 border-t border-[#E2E8F0] pt-1"><SignOutButton onClick={() => setProfileOpen(false)} className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-[#B91C1C] hover:bg-red-50" /></div>}
+          {profileOpen && <div className="absolute right-0 top-12 z-50 min-w-[230px] w-64 rounded-xl border border-slate-200/90 bg-white py-1.5 shadow-lg">
+            <div className="px-3 py-2.5">
+              <p className="truncate text-sm font-semibold text-[#0F172A]">{userName ? `Hola, ${userName}` : "Bienvenido a RancoConecta"}</p>
+              {isAuthenticated && <p className="mt-0.5 text-xs text-[#64748B]">{isAdmin ? "Cuenta de administración" : hasProvider ? "Panel de proveedor" : "Tu cuenta"}</p>}
+            </div>
+            {isAdmin && <>
+              <p className="px-3 pb-1 pt-1 text-[11px] font-semibold text-slate-500">Gestión</p>
+              {adminLinks.map(([label, href]) => {
+                const Icon = href === "/admin" ? ShieldCheck : href.endsWith("moderacion") ? ClipboardCheck : href.endsWith("categorias") ? Tags : href.endsWith("ubicaciones") ? MapPin : ScrollText;
+                return <Link key={href} onClick={() => setProfileOpen(false)} href={href} className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-slate-50 ${href === "/admin" ? "font-medium text-emerald-800" : "text-slate-700"}`}><Icon size={16} strokeWidth={1.8} className="shrink-0 text-slate-500" />{label}</Link>;
+              })}
+              <div className="my-1 border-t border-slate-100" />
+            </>}
+            <p className="px-3 pb-1 pt-1 text-[11px] font-semibold text-slate-500">Cuenta</p>
+            {accountLinks.map(([label, href]) => {
+              const Icon = href === "/cuenta" ? UserRound : href === "/guardados" ? Bookmark : href === "/notificaciones" ? Bell : href === "/panel" ? LayoutDashboard : href === "/registro-proveedor" ? Store : LogIn;
+              return <Link key={href} onClick={() => setProfileOpen(false)} href={href} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50"><Icon size={16} strokeWidth={1.8} className="shrink-0 text-slate-500" /><span className="min-w-0 flex-1">{label}</span>{href === "/notificaciones" && unreadCount !== null && unreadCount > 0 && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">{unreadCount}</span>}</Link>;
+            })}
+            {canRegisterProvider && !hasProvider && <Link onClick={() => setProfileOpen(false)} href={providerCtaHref} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-emerald-800 transition-colors hover:bg-emerald-50"><Store size={16} strokeWidth={1.8} className="shrink-0" />{providerCtaLabel}</Link>}
+            {isAuthenticated && <>
+              <div className="my-1 border-t border-slate-100" />
+              <div className="px-1.5"><SignOutButton onClick={() => setProfileOpen(false)} className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50" /></div>
+            </>}
           </div>}
         </div>
       </div>
