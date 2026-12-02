@@ -55,13 +55,14 @@ export async function updateProviderMembershipAction(formData: FormData) {
   }).eq("id", provider.id);
   if (updateError) redirect("/admin/membresias?error=save");
 
-  await session.supabase.from("admin_audit_logs").insert({
+  const { error: auditError } = await session.supabase.from("admin_audit_logs").insert({
     actor_id: session.user.id,
     action: "update",
     entity_type: "provider_membership",
     entity_id: provider.id,
     details: { from: provider.plan_tier, to: parsed.data.plan_tier, expires_at: expiresAt },
   });
+  if (auditError) redirect("/admin/membresias?error=audit");
   revalidatePath("/admin/membresias");
   revalidatePath("/admin/auditoria");
   revalidatePath("/admin");

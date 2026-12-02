@@ -312,7 +312,7 @@ export async function moderateProviderAction(formData: FormData) {
     const { data: owner } = await adminClient.from("profiles").select("email").eq("id", provider.owner_id).maybeSingle();
     if (owner?.email) await sendVerificationNotice(owner.email, provider.business_name, parsed.data.decision === "approve");
   }
-  await recordAdminAction(session, parsed.data.decision, "provider", parsed.data.id);
+  if (!await recordAdminAction(session, parsed.data.decision, "provider", parsed.data.id)) redirect("/admin/moderacion?error=audit");
   revalidatePath("/admin"); revalidatePath("/admin/moderacion"); revalidatePath("/");
   redirect("/admin/moderacion?actualizado=1");
 }
@@ -326,7 +326,7 @@ export async function moderateReviewAction(formData: FormData) {
   try { adminClient = createAdminClient(); } catch { redirect("/admin/moderacion?error=service"); }
   const { error } = await adminClient.from("reviews").update({ is_visible: visible }).eq("id", parsed.data.id);
   if (error) redirect("/admin/moderacion?error=save");
-  await recordAdminAction(session, visible ? "show" : "hide", "review", parsed.data.id);
+  if (!await recordAdminAction(session, visible ? "show" : "hide", "review", parsed.data.id)) redirect("/admin/moderacion?error=audit");
   revalidatePath("/admin/moderacion"); revalidatePath("/");
   redirect("/admin/moderacion?actualizado=1");
 }
@@ -339,7 +339,7 @@ export async function approveLaunchActivationAction(formData: FormData) {
   try { adminClient = createAdminClient(); } catch { redirect("/admin?launch_payment=service"); }
   const { data: activated, error } = await adminClient.rpc("approve_launch_activation", { p_request_id: requestId.data });
   if (error || !activated) redirect("/admin?launch_payment=error");
-  await recordAdminAction(session, "approve", "subscription_payment", requestId.data);
+  if (!await recordAdminAction(session, "approve", "subscription_payment", requestId.data)) redirect("/admin?launch_payment=audit");
   revalidatePath("/admin"); revalidatePath("/panel"); revalidatePath("/panel/planes");
   redirect("/admin?launch_payment=approved");
 }
@@ -358,7 +358,7 @@ export async function saveLocationAction(formData: FormData) {
     : await session.supabase.from("locations").insert(values);
   if (result.error) redirect("/admin/ubicaciones?error=save");
   const entityId = parsed.data.id ?? parsed.data.name;
-  await recordAdminAction(session, parsed.data.id ? "update" : "create", "location", entityId, { name: parsed.data.name });
+  if (!await recordAdminAction(session, parsed.data.id ? "update" : "create", "location", entityId, { name: parsed.data.name })) redirect("/admin/ubicaciones?error=audit");
   revalidatePath("/admin/ubicaciones"); revalidatePath("/");
   redirect("/admin/ubicaciones?actualizado=1");
 }
@@ -373,7 +373,7 @@ export async function saveCategoryAction(formData: FormData) {
     ? await session.supabase.from("categories").update(values).eq("id", parsed.data.id)
     : await session.supabase.from("categories").insert(values);
   if (result.error) redirect("/admin/categorias?error=save");
-  await recordAdminAction(session, parsed.data.id ? "update" : "create", "category", parsed.data.id ?? parsed.data.name, { name: parsed.data.name });
+  if (!await recordAdminAction(session, parsed.data.id ? "update" : "create", "category", parsed.data.id ?? parsed.data.name, { name: parsed.data.name })) redirect("/admin/categorias?error=audit");
   revalidatePath("/admin/categorias"); revalidatePath("/");
   redirect("/admin/categorias?actualizado=1");
 }
