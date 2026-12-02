@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
+import { SiteShell } from "@/components/layout/SiteShell";
 
 export const instant = false;
 
@@ -16,5 +17,5 @@ function ProtectedFallback() {
 }
 
 export default function ProtectedLayout({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<ProtectedFallback />}><ProtectedContent>{children}</ProtectedContent></Suspense>;
+  return <SiteShell><Suspense fallback={<ProtectedFallback />}><ProtectedContent>{children}</ProtectedContent></Suspense></SiteShell>;
 }

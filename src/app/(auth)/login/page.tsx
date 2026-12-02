@@ -13,5 +13,5 @@ async function LoginContent({ searchParams }: { searchParams: Promise<LoginSearc
 }
 
 export default function LoginPage(props: PageProps<"/login">) {
-  return <Suspense fallback={<main className="flex flex-1 items-center justify-center px-4 py-12"><div className="h-[520px] w-full max-w-[440px] animate-pulse rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]" /></main>}><LoginContent searchParams={props.searchParams} /></Suspense>;
+  return <Suspense fallback={<div className="mx-auto my-auto h-[520px] w-full max-w-[980px] animate-pulse rounded-3xl border border-[#E2E8F0] bg-[#F8FAFC]" />}><LoginContent searchParams={props.searchParams} /></Suspense>;
 }
