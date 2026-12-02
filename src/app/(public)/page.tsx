@@ -32,9 +32,9 @@ function ProviderCard({ provider, location, category, photoUrl, initiallySaved, 
         <div className="min-w-0 p-4">
         <div className="flex min-w-0 items-start justify-between gap-2"><h2 className="line-clamp-1 min-w-0 flex-1 font-semibold text-[#0F172A]">{provider.business_name}</h2><span className="flex shrink-0 items-center gap-1 text-sm font-medium text-[#0F172A]"><Star size={15} fill="#D97706" stroke="#D97706" />{provider.rating_avg.toFixed(1)}</span></div>
         <p className="mt-1 line-clamp-1 text-sm text-[#475569]">{category?.name ?? "Servicio local"}</p>
-        <p className="mt-3 flex min-w-0 items-center gap-1.5 text-xs text-[#475569]"><MapPin size={14} className="shrink-0" /><span className="line-clamp-1 min-w-0 flex-1 truncate">{location?.name ?? "Cuenca del Ranco"}</span>{provider.emits_invoice && <><span aria-hidden="true" className="shrink-0">·</span><FileText size={13} className="shrink-0" /><span className="shrink-0">Emite factura</span></>}</p>
+        <p className="mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-5 text-[#475569]"><MapPin size={15} className="shrink-0" /><span className="line-clamp-1 min-w-0 flex-1 truncate">{location?.name ?? "Cuenca del Ranco"}</span>{provider.emits_invoice && <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-50 px-2 py-1 text-[13px] font-medium leading-4 text-slate-700"><FileText size={14} className="shrink-0 text-slate-500" />Emite factura</span>}</p>
         {coverageLocation && <p className="mt-1 line-clamp-1 text-[11px] font-medium text-[#15803D]">Atiende en {coverageLocation.name} por zona de cobertura</p>}
-        <p className="mt-3 line-clamp-2 min-h-10 break-words text-sm leading-5 text-[#475569]">{provider.description || "Conoce los servicios y la experiencia de este proveedor local."}</p>
+        <p className="mt-3 line-clamp-2 min-h-12 break-words text-sm leading-6 text-[#475569]">{provider.description || "Conoce los servicios y la experiencia de este proveedor local."}</p>
       </div>
     </Link><div className="absolute right-3 top-3"><SaveProviderButton providerId={provider.id} initiallySaved={initiallySaved} returnPath={returnPath} /></div></div>
   </article>;
@@ -134,7 +134,7 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchVa
     <CatalogNavigationProvider>
     <CategoryCarousel categories={categories} selected={categorySlug} search={search} />
     <section className="flex flex-col gap-4 px-4 py-5 md:flex-row md:items-center md:justify-between md:px-0 md:py-6">
-      <div><h1 className="text-2xl font-semibold tracking-tight text-[#0F172A] md:text-[28px]">Servicios y proveedores de la cuenca</h1><p className="mt-1 text-sm text-[#475569]">{category?.name ? `${category.name} · ` : ""}{location?.name ? `${location.name} · ` : ""}{dataError ? "Directorio local" : `${matched.length} ${matched.length === 1 ? "proveedor" : "proveedores"}`}</p></div>
+      <div><h1 className="text-2xl font-semibold tracking-tight text-[#0F172A] md:text-[28px]">Servicios y proveedores de la cuenca</h1><p className="mt-1 text-sm text-[#475569] md:text-base">{category?.name ? `${category.name} · ` : ""}{location?.name ? `${location.name} · ` : ""}{dataError ? "Directorio local" : `${matched.length} ${matched.length === 1 ? "proveedor" : "proveedores"}`}</p></div>
       <div className="flex flex-wrap items-center gap-2">
         <ProviderFilterToggle filter="verified" active={verifiedOnly} label="Verificado" />
         <ProviderFilterToggle filter="invoice" active={invoiceOnly} label="Emite factura" />
