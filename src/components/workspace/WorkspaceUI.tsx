@@ -34,7 +34,7 @@ export function EmptyState({ title, children, href, linkLabel }: { title: string
 
 export function PanelNav({ kind }: { kind: "provider" | "admin" }) {
   const provider = [["Resumen", "/panel#resumen"], ["Mi ficha y portafolio", "/panel#ficha"], ["Servicios y tarifas", "/panel#servicios"], ["Cotizaciones", "/panel#cotizaciones"], ["Reseñas", "/panel#resenas"], ["Planes", "/panel/planes"]];
-  const admin = [["Resumen", "/admin"], ["Moderación", "/admin/moderacion"], ["Ubicaciones", "/admin/ubicaciones"], ["Categorías", "/admin/categorias"], ["Auditoría", "/admin/auditoria"]];
+  const admin = [["Resumen", "/admin"], ["Moderación", "/admin/moderacion"], ["Planes y precios", "/admin/planes"], ["Ubicaciones", "/admin/ubicaciones"], ["Categorías", "/admin/categorias"], ["Auditoría", "/admin/auditoria"]];
   const links = kind === "provider" ? provider : admin;
   return <nav aria-label={kind === "admin" ? "Navegación de administración" : "Navegación del panel de proveedor"} className="-mx-1 flex gap-1 overflow-x-auto pb-1 lg:mx-0 lg:grid lg:w-64 lg:shrink-0 lg:auto-rows-min lg:content-start lg:gap-1.5 lg:overflow-visible lg:border-r lg:border-[#E2E8F0] lg:pb-0 lg:pr-5">{links.map(([label, href]) => <Link key={href} href={href} className="shrink-0 rounded-md px-3.5 py-2.5 text-sm font-medium text-[#475569] hover:bg-[#F8FAFC] hover:text-[#15803D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]">{label}</Link>)}</nav>;
 }

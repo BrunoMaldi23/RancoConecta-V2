@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendPaymentReceipt } from "@/lib/email/resend";
 import { cleanEnvValue } from "@/lib/supabase/env";
+import { planFallbacks, type PaidPlanCode } from "@/lib/plans";
 import { z } from "zod";
 
 function validSignature(url: URL, signature: string | null, requestId: string | null, secret: string) {
@@ -33,8 +34,6 @@ export async function POST(request: Request) {
   const parsedReference = z.object({ provider_id: z.string().uuid(), user_id: z.string().uuid(), plan_type: z.enum(["semiannual", "annual"]) }).safeParse(reference);
   if (!parsedReference.success) return NextResponse.json({ error: "Referencia de pago inválida." }, { status: 400 });
   const { provider_id: providerId, user_id: userId, plan_type: planTier } = parsedReference.data;
-  const expectedAmount = planTier === "annual" ? 39000 : 24000;
-  if (payment.currency_id !== "CLP" || payment.transaction_amount !== expectedAmount) return NextResponse.json({ error: "El monto o moneda no coincide con el plan." }, { status: 400 });
   let admin: ReturnType<typeof createAdminClient>;
   try { admin = createAdminClient(); } catch { return NextResponse.json({ error: "Supabase no está configurado." }, { status: 503 }); }
   if (payment.status !== "approved") {
@@ -46,6 +45,15 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ received: true });
   }
+  if (payment.currency_id !== "CLP" || !payment.preference_id) return NextResponse.json({ error: "La moneda o referencia del pago no es válida." }, { status: 400 });
+  const [{ data: paymentRequest, error: paymentRequestError }, { data: configuredPlan, error: planReadError }] = await Promise.all([
+    admin.from("subscription_payments").select("amount_clp, duration_days").eq("preference_id", payment.preference_id).eq("provider_id", providerId).eq("user_id", userId).maybeSingle(),
+    admin.from("subscription_plans").select("name, price_clp, duration_days").eq("code", planTier).maybeSingle(),
+  ]);
+  if (paymentRequestError) return NextResponse.json({ error: "No se pudo validar la solicitud asociada al pago." }, { status: 503 });
+  const fallback = planFallbacks[planTier as PaidPlanCode];
+  const expectedAmount = paymentRequest?.amount_clp ?? (planReadError ? fallback.priceClp : configuredPlan?.price_clp ?? fallback.priceClp);
+  if (payment.transaction_amount !== expectedAmount) return NextResponse.json({ error: "El monto no coincide con la solicitud de pago." }, { status: 400 });
   const metadata = payment.metadata ?? {};
   const { data: activated, error } = await admin.rpc("activate_marketplace_payment", {
     p_payment_id: String(payment.id), p_provider_id: providerId, p_user_id: userId,
@@ -60,7 +68,7 @@ export async function POST(request: Request) {
       admin.from("providers").select("business_name").eq("id", providerId).maybeSingle(),
       admin.from("profiles").select("email, full_name").eq("id", userId).maybeSingle(),
     ]);
-    if (provider && profile) await sendPaymentReceipt({ to: profile.email, name: profile.full_name, business: provider.business_name, amount: expectedAmount, plan: planTier, paymentId: String(payment.id), paidAt: payment.date_approved ?? new Date().toISOString() });
+    if (provider && profile) await sendPaymentReceipt({ to: profile.email, name: profile.full_name, business: provider.business_name, amount: expectedAmount, plan: configuredPlan?.name ?? fallback.name, paymentId: String(payment.id), paidAt: payment.date_approved ?? new Date().toISOString() });
   }
   return NextResponse.json({ received: true });
 }

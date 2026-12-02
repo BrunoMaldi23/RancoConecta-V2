@@ -4,9 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import { getSiteOrigin } from "@/lib/site-origin";
 import { cleanEnvValue } from "@/lib/supabase/env";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { planFallbacks, type PaidPlanCode } from "@/lib/plans";
 
 const schema = z.object({
-  plan: z.enum(["semestral", "anual"]),
+  plan: z.enum(["semiannual", "annual"]),
   billing_rut: z.string().trim().max(20).optional().default(""),
   billing_business_name: z.string().trim().max(160).optional().default(""),
   billing_giro: z.string().trim().max(160).optional().default(""),
@@ -35,12 +36,21 @@ export async function POST(request: Request) {
   const { data: openRequest, error: openRequestError } = await supabase.from("subscription_payments").select("id, status, created_at").eq("provider_id", provider.id).in("status", ["pending_activation", "pending", "in_process"]).limit(1).maybeSingle();
   if (openRequestError) return NextResponse.json({ error: "No pudimos comprobar si tienes otra solicitud pendiente." }, { status: 503 });
   if (openRequest) return NextResponse.json({ error: openRequest.status === "pending_activation" ? "Ya tienes una solicitud de lanzamiento pendiente de aprobación." : "Ya tienes un pago pendiente de confirmación." }, { status: 409 });
-  const planTier = parsed.data.plan === "anual" ? "annual" : "semiannual";
-  const amount = planTier === "annual" ? 39000 : 24000;
-  if (!token) {
+  const planTier = parsed.data.plan as PaidPlanCode;
+  const { data: configuredPlan, error: planReadError } = await supabase.from("subscription_plans").select("code, name, price_clp, billing_period_label, duration_days, is_active").eq("code", planTier).maybeSingle();
+  if (!planReadError && !configuredPlan) return NextResponse.json({ error: "Este plan no está activo o disponible." }, { status: 409 });
+  const fallback = planFallbacks[planTier];
+  const planName = configuredPlan?.name?.trim() || fallback.name;
+  const periodLabel = configuredPlan?.billing_period_label?.trim() || fallback.billingPeriodLabel;
+  const amount = planReadError ? fallback.priceClp : configuredPlan?.price_clp ?? fallback.priceClp;
+  const durationDays = planReadError ? fallback.durationDays : configuredPlan?.duration_days ?? fallback.durationDays;
+  if (!Number.isSafeInteger(amount) || amount < 0 || !Number.isSafeInteger(durationDays) || durationDays <= 0) {
+    return NextResponse.json({ error: "Los valores vigentes de este plan no son válidos." }, { status: 503 });
+  }
+  if (!token || amount === 0) {
     const { error } = await supabase.from("subscription_payments").insert({
       provider_id: provider.id, user_id: user.id, mp_payment_id: null, preference_id: null,
-      plan_type: planTier, amount_clp: 0, status: "pending_activation",
+      plan_type: planTier, amount_clp: 0, duration_days: durationDays, status: "pending_activation",
       billing_rut: parsed.data.billing_rut || null,
       billing_business_name: parsed.data.billing_business_name || null,
       billing_giro: parsed.data.billing_giro || null,
@@ -52,7 +62,7 @@ export async function POST(request: Request) {
   const origin = getSiteOrigin();
   if (!admin) return NextResponse.json({ error: "Falta configurar el servicio de pagos." }, { status: 503 });
   const { data: paymentRequest, error: paymentInsertError } = await admin.from("subscription_payments").insert({
-    provider_id: provider.id, user_id: user.id, plan_type: planTier, amount_clp: amount, status: "pending",
+    provider_id: provider.id, user_id: user.id, plan_type: planTier, amount_clp: amount, duration_days: durationDays, status: "pending",
     billing_rut: parsed.data.billing_rut || null, billing_business_name: parsed.data.billing_business_name || null,
     billing_giro: parsed.data.billing_giro || null, billing_address: parsed.data.billing_address || null,
   }).select("id").single();
@@ -63,7 +73,7 @@ export async function POST(request: Request) {
   try { response = await fetch("https://api.mercadopago.com/checkout/preferences", {
     method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      items: [{ title: `Membresía ${parsed.data.plan} RancoConecta`, quantity: 1, currency_id: "CLP", unit_price: amount }],
+      items: [{ title: `Membresía ${planName} RancoConecta`, description: `${planName} · ${periodLabel}`, quantity: 1, currency_id: "CLP", unit_price: amount }],
       external_reference: JSON.stringify({ provider_id: provider.id, user_id: user.id, plan_type: planTier }),
       notification_url: `${origin}/api/pagos/mercadopago/webhook`,
       back_urls: { success: `${origin}/panel/planes?pago=exitoso`, pending: `${origin}/panel/planes?pago=pendiente`, failure: `${origin}/panel/planes?pago=fallido` },

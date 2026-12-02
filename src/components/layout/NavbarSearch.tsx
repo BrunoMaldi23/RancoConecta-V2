@@ -110,7 +110,7 @@ export function NavbarSearch({ variant, locations, categories, providers }: Prop
     {query && <button type="button" aria-label="Limpiar búsqueda" onClick={() => { setDraft({ searchKey: currentSearchKey, query: "", location }); setSearchOpen(true); }} className="rounded-full p-1 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"><X size={15} /></button>}
   </div>;
 
-  const locationPicker = <div className={`relative w-[140px] max-w-[180px] shrink-0 sm:w-[170px] sm:max-w-[210px] ${isDesktop ? "border-l border-[#E2E8F0]" : "border-l border-[#E2E8F0] pl-2"}`}>
+  const locationPicker = <div className={`relative min-w-[172px] w-[172px] max-w-[210px] shrink-0 sm:min-w-[190px] sm:w-[190px] sm:max-w-[230px] ${isDesktop ? "border-l border-[#E2E8F0]" : "border-l border-[#E2E8F0] pl-2"}`}>
     <button type="button" aria-expanded={locationOpen} aria-haspopup="dialog" onClick={() => { setLocationOpen(!locationOpen); setSearchOpen(false); }} className={`flex w-full min-w-0 items-center gap-1.5 text-[#475569] hover:text-[#0F172A] ${isDesktop ? "px-3 text-xs" : "pl-2 text-xs"}`}>
       <MapPin size={15} className="shrink-0" />
       <span className="min-w-0 truncate whitespace-nowrap leading-snug">{selectedLocation?.name ?? "Toda la cuenca"}</span>

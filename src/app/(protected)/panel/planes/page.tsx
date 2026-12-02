@@ -13,6 +13,7 @@ export default async function ProviderPlansPage({ searchParams }: { searchParams
     supabase.from("providers").select("id, business_name, rut_company, subscription_status, subscription_expires_at, plan_tier").eq("owner_id", user.id).maybeSingle(),
     Promise.resolve(search),
   ]);
+  const { data: plans, error: plansError } = await supabase.from("subscription_plans").select("*").eq("is_active", true).order("sort_order");
   const paymentsResult = provider
     ? await supabase.from("subscription_payments").select("id, plan_type, amount_clp, status, paid_at, created_at, mp_payment_id, preference_id", { count: "exact" }).eq("provider_id", provider.id).order("created_at", { ascending: false }).range((paymentPage - 1) * paymentPageSize, paymentPage * paymentPageSize - 1)
     : { data: [], error: null, count: 0 };
@@ -23,6 +24,7 @@ export default async function ProviderPlansPage({ searchParams }: { searchParams
   const dbError = providerError || paymentsError || openPaymentError;
   const paymentPages = Math.max(1, Math.ceil((paymentsResult.count ?? 0) / paymentPageSize));
   const active = provider?.subscription_status === "active" && Boolean(provider.subscription_expires_at && new Date(provider.subscription_expires_at) > new Date());
+  const activePlan = plans?.find((plan) => plan.code === provider?.plan_tier);
   return <WorkspaceFrame width="max-w-[1360px]">
     <WorkspaceHeader title="Membresía y planes" description="Gestiona tu plan y consulta los pagos realizados." actions={<Link href="/panel" className="text-sm font-semibold text-[#15803D] hover:underline">Volver al panel</Link>} />
     {searchAgain.pago === "exitoso" && <QueryNotice active param="pago" value={searchAgain.pago}>Mercado Pago confirmó tu retorno. La activación se completa cuando llega la notificación de pago.</QueryNotice>}
@@ -32,13 +34,13 @@ export default async function ProviderPlansPage({ searchParams }: { searchParams
     {dbError ? <DataUnavailable /> : !provider ? <Notice tone="warning">Registra primero una ficha de proveedor para solicitar una membresía.</Notice> : <div className="flex flex-col gap-6 lg:flex-row">
       <PanelNav kind="provider" /><div className="min-w-0 flex-1 space-y-7">
         <WorkspaceSection title={active ? "Membresía activa" : "Estado de suscripción"} description="La membresía se activa únicamente después de confirmar el pago en Mercado Pago.">
-          <div className="flex flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1.5 text-sm font-semibold ${active ? "bg-[#DCFCE7] text-[#14532D]" : "bg-[#F8FAFC] text-[#475569]"}`}>{active ? "Activa" : "Sin plan vigente"}</span>{active && <strong className="text-lg text-[#0F172A]">Plan {provider.plan_tier === "annual" ? "anual" : "semestral"}</strong>}</div>
+          <div className="flex flex-wrap items-center gap-3"><span className={`rounded-full px-3 py-1.5 text-sm font-semibold ${active ? "bg-[#DCFCE7] text-[#14532D]" : "bg-[#F8FAFC] text-[#475569]"}`}>{active ? "Activa" : "Sin plan vigente"}</span>{active && <strong className="text-lg text-[#0F172A]">{activePlan?.name ?? provider.plan_tier}</strong>}</div>
           {active && provider.subscription_expires_at && <p className="mt-3 text-sm text-[#475569]">Vigente hasta {formatDate(provider.subscription_expires_at)}.</p>}
         </WorkspaceSection>
         <WorkspaceSection title={active ? "Membresía activa" : openPayment ? "Solicitud en curso" : "Contratar o renovar"} description="Elige el ciclo y completa los datos tributarios que necesites incluir en el comprobante.">
           {active && <Notice tone="success">Tu membresía está activa y vigente. Podrás solicitar otra cuando venza.</Notice>}
           {openPayment && <Notice tone="warning">{openPayment.status === "pending_activation" ? "Tu solicitud de lanzamiento está pendiente de aprobación." : "Ya hay un pago en curso. El historial se actualizará cuando Mercado Pago confirme su estado."}</Notice>}
-          {!active && !openPayment && <PlanCheckout businessName={provider.business_name} rut={provider.rut_company} />}
+          {!active && !openPayment && (plansError ? <DataUnavailable>No se pudieron cargar los precios vigentes. Confirma que esté aplicada la migración 009.</DataUnavailable> : <PlanCheckout businessName={provider.business_name} rut={provider.rut_company} plans={plans ?? []} />)}
         </WorkspaceSection>
         <WorkspaceSection title="Historial de solicitudes y pagos" description="Preferencias de pago, solicitudes de lanzamiento y estados recibidos desde la pasarela.">
           {!payments?.length ? <p className="text-sm text-[#64748B]">Todavía no hay solicitudes ni pagos registrados.</p> : <div className="divide-y divide-[#E2E8F0]">{payments.map((payment) => <div key={payment.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><div><p className="font-semibold text-[#0F172A]">Plan {payment.plan_type === "annual" ? "anual" : "semestral"} · ${payment.amount_clp.toLocaleString("es-CL")} CLP</p><p className="mt-1 text-xs text-[#64748B]">{payment.paid_at ? formatDate(payment.paid_at) : formatDate(payment.created_at)} · {payment.mp_payment_id ?? payment.preference_id ?? (payment.status === "pending_activation" ? "Solicitud de lanzamiento" : "Pago en preparación")}</p></div><span className={`rounded-full px-3 py-1 text-xs font-semibold ${payment.status === "approved" || payment.status === "activated_launch" ? "bg-[#DCFCE7] text-[#14532D]" : "bg-[#FEF3C7] text-[#92400E]"}`}>{payment.status}</span></div>)}</div>}

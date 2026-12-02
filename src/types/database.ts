@@ -22,6 +22,7 @@ type Review = { id: string; provider_id: string; author_id: string; is_b2b_compa
 type SavedProvider = { user_id: string; provider_id: string; created_at: string };
 type Notification = { id: string; user_id: string; type: string; title: string; body: string; link_url: string | null; is_read: boolean; created_at: string };
 type Subscription = { id: string; provider_id: string; plan_tier: string; amount_clp: number; payment_provider: string; external_tx_id: string | null; billing_rut: string | null; billing_name: string | null; status: string; starts_at: string | null; ends_at: string | null; created_at: string };
+type SubscriptionPlan = { id: string; code: string; name: string; price_clp: number; billing_period_label: string; duration_days: number; tagline: string; features: Json; badge_text: string | null; is_featured: boolean; is_active: boolean; sort_order: number; updated_at: string };
 type AnalyticsEvent = { id: string; provider_id: string | null; event_type: string; created_at: string };
 type AdminAuditLog = { id: string; actor_id: string | null; action: string; entity_type: string; entity_id: string | null; details: Json; created_at: string };
 
@@ -39,7 +40,8 @@ export type Database = {
       saved_providers: Table<SavedProvider, "user_id" | "provider_id", [FK<"user_id", "profiles", "id", "saved_providers_user_id_fkey">, FK<"provider_id", "providers", "id", "saved_providers_provider_id_fkey">]>;
       notifications: Table<Notification, "user_id" | "title" | "body", [FK<"user_id", "profiles", "id", "notifications_user_id_fkey">]>;
       subscriptions: Table<Subscription, "provider_id" | "plan_tier" | "amount_clp" | "payment_provider", [FK<"provider_id", "providers", "id", "subscriptions_provider_id_fkey">]>;
-      subscription_payments: Table<{ id: string; provider_id: string; user_id: string; mp_payment_id: string | null; preference_id: string | null; plan_type: string; amount_clp: number; status: string; billing_rut: string | null; billing_business_name: string | null; billing_giro: string | null; billing_address: string | null; created_at: string; paid_at: string | null }, "provider_id" | "user_id" | "plan_type" | "amount_clp" | "status">;
+      subscription_payments: Table<{ id: string; provider_id: string; user_id: string; mp_payment_id: string | null; preference_id: string | null; plan_type: string; amount_clp: number; duration_days: number; status: string; billing_rut: string | null; billing_business_name: string | null; billing_giro: string | null; billing_address: string | null; created_at: string; paid_at: string | null }, "provider_id" | "user_id" | "plan_type" | "amount_clp" | "status">;
+      subscription_plans: Table<SubscriptionPlan, "code" | "name">;
       analytics_events: Table<AnalyticsEvent, "event_type", [FK<"provider_id", "providers", "id", "analytics_events_provider_id_fkey">]>;
       admin_audit_logs: Table<AdminAuditLog, "action" | "entity_type">;
     };
@@ -47,6 +49,7 @@ export type Database = {
     Functions: {
       activate_marketplace_payment: { Args: { p_payment_id: string; p_provider_id: string; p_user_id: string; p_plan_type: string; p_amount_clp: number; p_preference_id: string | null; p_paid_at: string; p_billing_rut: string | null; p_billing_business_name: string | null; p_billing_giro: string | null; p_billing_address: string | null }; Returns: boolean };
       approve_launch_activation: { Args: { p_request_id: string }; Returns: boolean };
+      admin_update_subscription_plan: { Args: { p_plan_id: string; p_name: string; p_price_clp: number; p_billing_period_label: string; p_duration_days: number; p_tagline: string; p_features: Json; p_badge_text: string; p_is_featured: boolean; p_is_active: boolean; p_sort_order: number }; Returns: boolean };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       mark_profile_as_provider: { Args: Record<PropertyKey, never>; Returns: undefined };
     };
