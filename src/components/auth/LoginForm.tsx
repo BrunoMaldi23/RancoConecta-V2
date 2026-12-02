@@ -9,7 +9,7 @@ import { resendSignupConfirmationAction, signInAction, signUpAction } from "@/ap
 function AuthCardLayout({ children, mode }: { children: ReactNode; mode: "signin" | "signup" }) {
   return <div className="mx-auto flex w-full min-w-0 flex-1 items-start justify-center px-4 py-5 sm:px-6 sm:py-8 lg:items-center lg:px-8 lg:py-0">
     <div className="grid w-full max-w-[1080px] min-w-0 grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm lg:min-h-[600px] lg:grid-cols-2">
-      <section className="min-w-0 bg-emerald-50/45">
+      <section className="min-w-0 bg-emerald-50/45 lg:h-full">
         <div className="relative h-44 overflow-hidden sm:h-56 lg:h-60">
           <Image src="/images/portada.png" alt="Paisaje del Lago Ranco y las montañas de su cuenca" fill priority sizes="(max-width: 1023px) 100vw, 540px" className="object-cover" />
         </div>
@@ -21,7 +21,7 @@ function AuthCardLayout({ children, mode }: { children: ReactNode; mode: "signin
           <p className="mt-5 text-xs leading-5 text-[#64748B]">Futrono · Lago Ranco · Llifén · Riñinahue · Bahía Coique</p>
         </div>
       </section>
-      <section className="flex min-w-0 flex-col justify-center bg-white p-5 sm:p-7 lg:min-h-[600px] lg:p-6">{children}</section>
+      <section className="flex min-w-0 flex-col justify-center bg-white p-5 sm:p-7 lg:h-full lg:border-l lg:border-slate-200/90 lg:p-6">{children}</section>
     </div>
   </div>;
 }
