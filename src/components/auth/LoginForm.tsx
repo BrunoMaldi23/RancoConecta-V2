@@ -51,7 +51,7 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
 
   return <main className="flex flex-1 items-center justify-center px-4 py-10 md:px-6 md:py-14">
     <section className="flex w-full max-w-[440px] flex-col gap-6 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-[0_8px_28px_rgba(15,23,42,0.06)] md:p-8">
-      <header><div className="flex size-11 items-center justify-center rounded-full border border-[#E2E8F0] bg-[#F8FAFC] text-[#15803D]"><LockKeyhole size={20} /></div><h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#0F172A]">{mode === "signin" ? "Inicia sesión en RancoConecta" : "Crea tu cuenta"}</h1><p className="mt-2 text-sm leading-6 text-[#475569]">{mode === "signin" ? "Ingresa para guardar proveedores y conectar con los servicios locales." : "Accede a servicios de la cuenca y solicita cotizaciones."}</p></header>
+      <header><div className="flex size-11 items-center justify-center rounded-full border border-[#E2E8F0] bg-[#F8FAFC] text-[#15803D]"><LockKeyhole size={20} /></div><h1 className="mt-4 text-2xl font-semibold tracking-tight text-[#0F172A]">{mode === "signin" ? "Inicia sesión en RancoConecta" : "Crea tu cuenta"}</h1><p className="mt-2 text-sm leading-6 text-[#475569]">{mode === "signin" ? "Conecta con comercios, oficios y servicios locales de la cuenca del Ranco." : "Descubre dónde quedarte, qué hacer y con quién conectar en la cuenca del Ranco."}</p>{mode === "signup" && <p className="mt-2 text-xs leading-5 text-[#64748B]">Tus datos, solo cuando quieras conectar.</p>}</header>
       <div role="tablist" aria-label="Acceso" className="grid grid-cols-2 rounded-lg bg-[#F8FAFC] p-1">
         <button type="button" role="tab" aria-selected={mode === "signin"} onClick={() => setMode("signin")} className={`rounded-md px-3 py-2.5 text-sm font-semibold ${mode === "signin" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}>Iniciar sesión</button>
         <button type="button" role="tab" aria-selected={mode === "signup"} onClick={() => setMode("signup")} className={`rounded-md px-3 py-2.5 text-sm font-semibold ${mode === "signup" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}>Crear cuenta</button>
@@ -68,6 +68,7 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
         <button type="submit" disabled={pending} className="mt-1 w-full rounded-lg bg-[#15803D] py-3 font-semibold text-white transition-colors hover:bg-[#166534] disabled:cursor-wait disabled:opacity-60">{pending ? (mode === "signin" ? "Ingresando…" : "Creando cuenta…") : mode === "signin" ? "Iniciar sesión" : "Crear cuenta"}</button>
       </form>
       <p className="text-center text-sm text-[#475569]">{mode === "signin" ? "¿Aún no tienes cuenta? " : "¿Ya tienes cuenta? "}<button type="button" onClick={() => setMode(mode === "signin" ? "signup" : "signin")} className="font-semibold text-[#15803D] hover:underline">{mode === "signin" ? "Regístrate" : "Inicia sesión"}</button></p>
+      <p className="text-center text-xs leading-5 text-[#64748B]">Hay lugares que conectan y personas y servicios que hacen única la cuenca.</p>
     </section>
   </main>;
 }
