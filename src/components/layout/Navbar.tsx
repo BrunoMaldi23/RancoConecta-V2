@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Bell, Bookmark, ClipboardCheck, LayoutDashboard, LayoutGrid, LogIn, MapPin, Menu, ScrollText, ShieldCheck, Store, Tags, UserRound, X } from "lucide-react";
+import { Bell, Bookmark, LayoutDashboard, LayoutGrid, LogIn, Menu, ShieldCheck, Store, UserRound, X } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { NavbarSearch, type SearchCategory, type SearchLocation, type SearchProvider } from "@/components/layout/NavbarSearch";
 import { SignOutButton } from "@/components/auth/SignOutButton";
@@ -38,7 +38,7 @@ export function Navbar({ locations, categories, providers, initialUserName, init
   const providerCtaHref = hasProvider ? "/panel" : "/registro-proveedor";
   const providerCtaLabel = hasProvider ? "Panel de proveedor" : "Registra tu negocio";
 
-  const adminLinks: [string, string][] = [["Administración", "/admin"], ["Moderación", "/admin/moderacion"], ["Categorías", "/admin/categorias"], ["Ubicaciones", "/admin/ubicaciones"], ["Auditoría", "/admin/auditoria"]];
+  const adminLinks: [string, string][] = [["Administración", "/admin"]];
   const accountLinks: [string, string][] = isAdmin
     ? [["Mi cuenta", "/cuenta"], ["Guardados", "/guardados"], ["Notificaciones", "/notificaciones"]]
     : isAuthenticated
@@ -86,8 +86,7 @@ export function Navbar({ locations, categories, providers, initialUserName, init
             {isAdmin && <>
               <p className="px-3 pb-1 pt-1 text-[11px] font-semibold text-slate-500">Gestión</p>
               {adminLinks.map(([label, href]) => {
-                const Icon = href === "/admin" ? ShieldCheck : href.endsWith("moderacion") ? ClipboardCheck : href.endsWith("categorias") ? Tags : href.endsWith("ubicaciones") ? MapPin : ScrollText;
-                return <Link key={href} onClick={() => setProfileOpen(false)} href={href} className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-slate-50 ${href === "/admin" ? "font-medium text-emerald-800" : "text-slate-700"}`}><Icon size={16} strokeWidth={1.8} className="shrink-0 text-slate-500" />{label}</Link>;
+                return <Link key={href} onClick={() => setProfileOpen(false)} href={href} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-emerald-800 transition-colors hover:bg-slate-50"><ShieldCheck size={16} strokeWidth={1.8} className="shrink-0 text-slate-500" />{label}</Link>;
               })}
               <div className="my-1 border-t border-slate-100" />
             </>}
