@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Bell, Bookmark, ClipboardCheck, LayoutDashboard, LogIn, MapPin, Menu, ScrollText, ShieldCheck, Store, Tags, UserRound, X } from "lucide-react";
+import { Bell, Bookmark, ClipboardCheck, LayoutDashboard, LayoutGrid, LogIn, MapPin, Menu, ScrollText, ShieldCheck, Store, Tags, UserRound, X } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { NavbarSearch, type SearchCategory, type SearchLocation, type SearchProvider } from "@/components/layout/NavbarSearch";
 import { SignOutButton } from "@/components/auth/SignOutButton";
@@ -75,7 +75,7 @@ export function Navbar({ locations, categories, providers, initialUserName, init
       <BrandLogo priority className="shrink-0" />
       {!isAdminArea && <NavbarSearch variant="desktop" locations={locations} categories={categories} providers={providers} />}
       <div className="hidden shrink-0 items-center gap-3 lg:flex">
-        {isAdmin ? <Link href="/admin" className="inline-flex items-center justify-center rounded-full border border-[#E6560F] bg-white px-4 py-2 text-sm font-semibold text-[#9A3412] transition-colors hover:bg-[#FFF1E8]">Panel</Link> : canRegisterProvider && <Link href={providerCtaHref} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] hover:text-[#15803D]">{providerCtaLabel}</Link>}
+        {isAdmin ? <Link href="/admin" className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50/90 px-4 py-2 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-100/80"><LayoutGrid size={15} strokeWidth={1.8} />Mi panel</Link> : canRegisterProvider && <Link href={providerCtaHref} className="rounded-full px-3 py-2 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC] hover:text-[#15803D]">{providerCtaLabel}</Link>}
         <div ref={profileMenuRef} className="relative">
           <button type="button" aria-label="Menú de usuario" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)} className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] py-1.5 pl-3 pr-2 hover:shadow-sm"><Menu size={19} className="text-[#475569]" /><span className="relative flex size-7 items-center justify-center overflow-hidden rounded-full bg-[#0F172A] text-white">{initialAvatarUrl ? <Image src={initialAvatarUrl} alt="" fill sizes="28px" unoptimized className="object-cover" /> : <UserRound size={16} />}</span></button>
           {profileOpen && <div className="absolute right-0 top-12 z-50 min-w-[230px] w-64 rounded-xl border border-slate-200/90 bg-white py-1.5 shadow-lg">
