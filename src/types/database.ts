@@ -56,6 +56,7 @@ export type Database = {
       admin_approve_launch_activation: { Args: { p_request_id: string }; Returns: boolean };
       admin_save_location: { Args: { p_id: string | null; p_name: string; p_slug: string; p_zone: string; p_sort_order: number; p_is_active: boolean }; Returns: string };
       admin_save_category: { Args: { p_id: string | null; p_name: string; p_slug: string; p_description: string; p_icon_name: string; p_subcategories: string[]; p_sort_order: number; p_is_active: boolean }; Returns: string };
+      admin_business_metrics: { Args: { p_days?: number }; Returns: Json };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       mark_profile_as_provider: { Args: Record<PropertyKey, never>; Returns: undefined };
     };
