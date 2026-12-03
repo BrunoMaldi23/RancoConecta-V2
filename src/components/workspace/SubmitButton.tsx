@@ -10,9 +10,10 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
   children?: ReactNode;
   tone?: "primary" | "secondary";
   pendingLabel?: string;
+  confirmMessage?: string;
 };
 
-export function SubmitButton({ children = "Guardar cambios", tone = "primary", pendingLabel = "Guardando…", className = "", disabled, ...props }: Props) {
+export function SubmitButton({ children = "Guardar cambios", tone = "primary", pendingLabel = "Guardando…", confirmMessage, onClick, className = "", disabled, ...props }: Props) {
   const { pending, data } = useFormStatus();
   const activeSubmit = !props.name || data?.get(props.name) === props.value;
   const isPending = pending && activeSubmit;
@@ -20,6 +21,13 @@ export function SubmitButton({ children = "Guardar cambios", tone = "primary", p
   return <button
     {...props}
     type={props.type ?? "submit"}
+    onClick={(event) => {
+      if (confirmMessage && !window.confirm(confirmMessage)) {
+        event.preventDefault();
+        return;
+      }
+      onClick?.(event);
+    }}
     disabled={disabled || pending}
     aria-busy={isPending}
     className={`${tone === "primary" ? primary : secondary} ${className}`.trim()}

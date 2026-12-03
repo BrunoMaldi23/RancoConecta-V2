@@ -59,5 +59,5 @@ export async function updateSubscriptionPlanAction(formData: FormData) {
   revalidatePath("/empresas");
   revalidatePath("/panel/planes");
   revalidatePath("/admin/planes");
-  redirect("/admin/planes?actualizado=1");
+  redirect(`/admin/planes?plan=${encodeURIComponent(parsed.data.plan_code)}&actualizado=1`);
 }

@@ -3,7 +3,7 @@ import { AdminPlansEditor } from "@/components/workspace/AdminPlansEditor";
 import { DataUnavailable, EmptyState, PanelNav, WorkspaceFrame, WorkspaceHeader, WorkspaceSection } from "@/components/workspace/WorkspaceUI";
 import { requireAdmin } from "@/lib/auth/guards";
 
-export default async function AdminPlansPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string }> }) {
+export default async function AdminPlansPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string; plan?: string }> }) {
   const [{ supabase }, search] = await Promise.all([requireAdmin("/admin/planes"), searchParams]);
   const { data: plans, error } = await supabase.from("subscription_plans").select("*").order("sort_order");
 
@@ -14,7 +14,7 @@ export default async function AdminPlansPage({ searchParams }: { searchParams: P
     <div className="flex flex-col gap-6 lg:flex-row">
       <PanelNav kind="admin" />
       <div className="min-w-0 flex-1 space-y-6">
-        {error ? <DataUnavailable>No se pudo cargar el catálogo de planes. Aplica la migración 009_admin_managed_plans.sql y vuelve a cargar la página.</DataUnavailable> : !plans?.length ? <EmptyState title="Aún no hay planes administrables">El catálogo se inicializa al aplicar la migración 009 de planes.</EmptyState> : <WorkspaceSection title="Editor de planes" description="Selecciona un plan para revisar su resumen y editarlo."><AdminPlansEditor plans={plans} /></WorkspaceSection>}
+        {error ? <DataUnavailable>No se pudo cargar el catálogo de planes. Aplica la migración 009_admin_managed_plans.sql y vuelve a cargar la página.</DataUnavailable> : !plans?.length ? <EmptyState title="Aún no hay planes administrables">El catálogo se inicializa al aplicar la migración 009 de planes.</EmptyState> : <WorkspaceSection title="Editor de planes" description="Selecciona un plan para revisar su resumen y editarlo."><AdminPlansEditor plans={plans} selectedPlanCode={search.plan} /></WorkspaceSection>}
       </div>
     </div>
   </WorkspaceFrame>;

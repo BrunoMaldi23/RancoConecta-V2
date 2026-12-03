@@ -9,8 +9,9 @@ import type { Database } from "@/types/database";
 
 type Plan = Database["public"]["Tables"]["subscription_plans"]["Row"];
 
-export function AdminPlansEditor({ plans }: { plans: Plan[] }) {
-  const [selectedCode, setSelectedCode] = useState(plans.find((plan) => plan.code === "free")?.code ?? plans[0]?.code ?? "");
+export function AdminPlansEditor({ plans, selectedPlanCode }: { plans: Plan[]; selectedPlanCode?: string }) {
+  const initialCode = plans.some((plan) => plan.code === selectedPlanCode) ? selectedPlanCode! : plans.find((plan) => plan.code === "free")?.code ?? plans[0]?.code ?? "";
+  const [selectedCode, setSelectedCode] = useState(initialCode);
   const plan = plans.find((item) => item.code === selectedCode);
   if (!plan) return null;
   const features = planFeatures(plan.features);
@@ -18,7 +19,7 @@ export function AdminPlansEditor({ plans }: { plans: Plan[] }) {
 
   return <div className="space-y-5">
     <div role="tablist" aria-label="Planes para editar" className="flex flex-wrap gap-2.5">
-      {plans.map((item) => <button key={item.id} type="button" role="tab" aria-selected={item.code === selectedCode} onClick={() => setSelectedCode(item.code)} className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${item.code === selectedCode ? "border-emerald-700 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900"}`}>{item.code === "free" ? "Base" : item.code === "semiannual" ? "Semestral" : "Anual"}</button>)}
+      {plans.map((item) => <button key={item.id} type="button" role="tab" aria-selected={item.code === selectedCode} onClick={() => { setSelectedCode(item.code); const url = new URL(window.location.href); url.searchParams.set("plan", item.code); window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`); }} className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${item.code === selectedCode ? "border-emerald-700 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900"}`}>{item.code === "free" ? "Base" : item.code === "semiannual" ? "Semestral" : "Anual"}</button>)}
     </div>
     <section role="tabpanel" aria-label={`Editar ${plan.name}`} className="min-w-0 overflow-hidden rounded-xl border border-slate-200/80 bg-white">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 bg-slate-50/70 px-5 py-4">

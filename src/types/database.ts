@@ -50,6 +50,12 @@ export type Database = {
       activate_marketplace_payment: { Args: { p_payment_id: string; p_provider_id: string; p_user_id: string; p_plan_type: string; p_amount_clp: number; p_preference_id: string | null; p_paid_at: string; p_billing_rut: string | null; p_billing_business_name: string | null; p_billing_giro: string | null; p_billing_address: string | null }; Returns: boolean };
       approve_launch_activation: { Args: { p_request_id: string }; Returns: boolean };
       admin_update_subscription_plan: { Args: { p_plan_id: string; p_name: string; p_price_clp: number; p_billing_period_label: string; p_duration_days: number; p_tagline: string; p_features: Json; p_badge_text: string; p_is_featured: boolean; p_is_active: boolean; p_sort_order: number }; Returns: boolean };
+      admin_moderate_provider: { Args: { p_provider_id: string; p_decision: string; p_admin_notes: string }; Returns: boolean };
+      admin_moderate_review: { Args: { p_review_id: string; p_visible: boolean }; Returns: boolean };
+      admin_update_provider_membership: { Args: { p_provider_id: string; p_plan_tier: string; p_expires_on: string | null }; Returns: boolean };
+      admin_approve_launch_activation: { Args: { p_request_id: string }; Returns: boolean };
+      admin_save_location: { Args: { p_id: string | null; p_name: string; p_slug: string; p_zone: string; p_sort_order: number; p_is_active: boolean }; Returns: string };
+      admin_save_category: { Args: { p_id: string | null; p_name: string; p_slug: string; p_description: string; p_icon_name: string; p_subcategories: string[]; p_sort_order: number; p_is_active: boolean }; Returns: string };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       mark_profile_as_provider: { Args: Record<PropertyKey, never>; Returns: undefined };
     };

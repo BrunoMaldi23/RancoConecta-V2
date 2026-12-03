@@ -24,13 +24,6 @@ function slugify(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 70);
 }
 
-async function recordAdminAction(session: Awaited<ReturnType<typeof requireAdmin>>, action: string, entityType: string, entityId: string | null, details: Record<string, string | number | boolean | null> = {}) {
-  const { error } = await session.supabase.from("admin_audit_logs").insert({
-    actor_id: session.user.id, action, entity_type: entityType, entity_id: entityId, details,
-  });
-  return !error;
-}
-
 async function ownProvider() {
   const session = await requireUser("/panel");
   const { data: provider } = await session.supabase.from("providers").select("id, owner_id, business_name").eq("owner_id", session.user.id).maybeSingle();
@@ -296,84 +289,93 @@ export async function replyToReviewAction(formData: FormData) {
 
 export async function moderateProviderAction(formData: FormData) {
   const session = await requireAdmin("/admin/moderacion");
-  const parsed = z.object({ id: uuid, decision: z.enum(["approve", "reject", "suspend"]), admin_notes: z.string().trim().max(1000) }).safeParse({ id: formString(formData, "provider_id"), decision: formString(formData, "decision"), admin_notes: formString(formData, "admin_notes") });
+  const parsed = z.object({ id: uuid, decision: z.enum(["approve", "reject", "suspend"]), admin_notes: z.string().trim().max(1000), estado: z.string().optional(), q: z.string().optional(), pagina: z.string().optional() }).safeParse({ id: formString(formData, "provider_id"), decision: formString(formData, "decision"), admin_notes: formString(formData, "admin_notes"), estado: formString(formData, "estado"), q: formString(formData, "q"), pagina: formString(formData, "pagina") });
   if (!parsed.success) redirect("/admin/moderacion?error=validation");
-  const values = parsed.data.decision === "approve"
-    ? { is_verified: true, verification_status: "approved", is_active: true }
-    : parsed.data.decision === "suspend"
-      ? { is_verified: false, verification_status: "suspended", is_active: false }
-      : { is_verified: false, verification_status: "rejected", is_active: false };
-  let adminClient: ReturnType<typeof createAdminClient>;
-  try { adminClient = createAdminClient(); } catch { redirect("/admin/moderacion?error=service"); }
-  const { error } = await adminClient.from("providers").update({ ...values, admin_notes: parsed.data.admin_notes || null, updated_at: new Date().toISOString() }).eq("id", parsed.data.id);
+  const { data: applied, error } = await session.supabase.rpc("admin_moderate_provider", { p_provider_id: parsed.data.id, p_decision: parsed.data.decision, p_admin_notes: parsed.data.admin_notes });
   if (error) redirect("/admin/moderacion?error=save");
-  const { data: provider } = await adminClient.from("providers").select("business_name, owner_id").eq("id", parsed.data.id).maybeSingle();
+  if (!applied) redirect("/admin/moderacion?error=provider");
+  let adminClient: ReturnType<typeof createAdminClient> | null = null;
+  try { adminClient = createAdminClient(); } catch { /* Email is optional; the decision and audit are already atomic. */ }
+  const { data: provider } = adminClient ? await adminClient.from("providers").select("business_name, owner_id").eq("id", parsed.data.id).maybeSingle() : { data: null };
   if (provider && parsed.data.decision !== "suspend") {
-    const { data: owner } = await adminClient.from("profiles").select("email").eq("id", provider.owner_id).maybeSingle();
-    if (owner?.email) await sendVerificationNotice(owner.email, provider.business_name, parsed.data.decision === "approve");
+    const { data: owner } = await adminClient!.from("profiles").select("email").eq("id", provider.owner_id).maybeSingle();
+    if (owner?.email) {
+      try { await sendVerificationNotice(owner.email, provider.business_name, parsed.data.decision === "approve"); }
+      catch { /* Email delivery cannot roll back a completed moderation decision. */ }
+    }
   }
-  if (!await recordAdminAction(session, parsed.data.decision, "provider", parsed.data.id)) redirect("/admin/moderacion?error=audit");
   revalidatePath("/admin"); revalidatePath("/admin/moderacion"); revalidatePath("/");
-  redirect("/admin/moderacion?actualizado=1");
+  const params = new URLSearchParams();
+  if (["pending", "approved", "rejected", "suspended"].includes(parsed.data.estado ?? "")) params.set("estado", parsed.data.estado!);
+  if (parsed.data.q) params.set("q", parsed.data.q.slice(0, 100));
+  if (parsed.data.pagina && /^\d+$/.test(parsed.data.pagina)) params.set("pagina", parsed.data.pagina);
+  params.set("actualizado", "1");
+  redirect(`/admin/moderacion?${params.toString()}`);
 }
 
 export async function moderateReviewAction(formData: FormData) {
   const session = await requireAdmin("/admin/moderacion");
-  const parsed = z.object({ id: uuid, visible: z.enum(["true", "false"]) }).safeParse({ id: formString(formData, "review_id"), visible: formString(formData, "visible") });
+  const parsed = z.object({ id: uuid, visible: z.enum(["true", "false"]), resena_q: z.string().optional(), resena_estado: z.string().optional(), resena_pagina: z.string().optional(), estado: z.string().optional(), pagina: z.string().optional(), q: z.string().optional() }).safeParse({ id: formString(formData, "review_id"), visible: formString(formData, "visible"), resena_q: formString(formData, "resena_q"), resena_estado: formString(formData, "resena_estado"), resena_pagina: formString(formData, "resena_pagina"), estado: formString(formData, "estado"), pagina: formString(formData, "pagina"), q: formString(formData, "q") });
   if (!parsed.success) redirect("/admin/moderacion?error=validation");
   const visible = parsed.data.visible === "true";
-  let adminClient: ReturnType<typeof createAdminClient>;
-  try { adminClient = createAdminClient(); } catch { redirect("/admin/moderacion?error=service"); }
-  const { error } = await adminClient.from("reviews").update({ is_visible: visible }).eq("id", parsed.data.id);
+  const { data: applied, error } = await session.supabase.rpc("admin_moderate_review", { p_review_id: parsed.data.id, p_visible: visible });
   if (error) redirect("/admin/moderacion?error=save");
-  if (!await recordAdminAction(session, visible ? "show" : "hide", "review", parsed.data.id)) redirect("/admin/moderacion?error=audit");
+  if (!applied) redirect("/admin/moderacion?error=review");
   revalidatePath("/admin/moderacion"); revalidatePath("/");
-  redirect("/admin/moderacion?actualizado=1");
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries({ estado: parsed.data.estado, q: parsed.data.q, pagina: parsed.data.pagina, resena_q: parsed.data.resena_q, resena_estado: parsed.data.resena_estado, resena_pagina: parsed.data.resena_pagina })) {
+    if (value && (key !== "pagina" && key !== "resena_pagina" || /^\d+$/.test(value))) params.set(key, value.slice(0, 100));
+  }
+  params.set("actualizado", "1");
+  redirect(`/admin/moderacion?${params.toString()}`);
 }
 
 export async function approveLaunchActivationAction(formData: FormData) {
-  const session = await requireAdmin("/admin");
-  const requestId = uuid.safeParse(formString(formData, "request_id"));
-  if (!requestId.success) redirect("/admin?launch_payment=invalid");
-  let adminClient: ReturnType<typeof createAdminClient>;
-  try { adminClient = createAdminClient(); } catch { redirect("/admin?launch_payment=service"); }
-  const { data: activated, error } = await adminClient.rpc("approve_launch_activation", { p_request_id: requestId.data });
-  if (error || !activated) redirect("/admin?launch_payment=error");
-  if (!await recordAdminAction(session, "approve", "subscription_payment", requestId.data)) redirect("/admin?launch_payment=audit");
-  revalidatePath("/admin"); revalidatePath("/panel"); revalidatePath("/panel/planes");
-  redirect("/admin?launch_payment=approved");
+  const session = await requireAdmin("/admin/membresias");
+  const parsed = z.object({ request_id: uuid, pagina: z.string().regex(/^\d{1,6}$/).optional(), q: z.string().max(100).optional() }).safeParse({ request_id: formString(formData, "request_id"), pagina: formString(formData, "pagina") || undefined, q: formString(formData, "q") || undefined });
+  if (!parsed.success) redirect("/admin/membresias?vista=solicitudes&error=validation");
+  const { data: activated, error } = await session.supabase.rpc("admin_approve_launch_activation", { p_request_id: parsed.data.request_id });
+  if (error || !activated) redirect("/admin/membresias?vista=solicitudes&error=provider");
+  revalidatePath("/admin"); revalidatePath("/admin/membresias"); revalidatePath("/panel"); revalidatePath("/panel/planes");
+  const params = new URLSearchParams({ vista: "solicitudes", actualizado: "1" });
+  if (parsed.data.q) params.set("q", parsed.data.q);
+  if (parsed.data.pagina) params.set("pagina", parsed.data.pagina);
+  redirect(`/admin/membresias?${params.toString()}`);
 }
 
-const locationSchema = z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(2).max(100), zone: z.string().trim().min(2).max(100), sort_order: z.coerce.number().int().min(0).max(10000), is_active: z.boolean() });
-const categorySchema = z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(2).max(100), description: z.string().trim().max(500), icon_name: z.string().trim().min(1).max(40), subcategories: z.string().max(1000), sort_order: z.coerce.number().int().min(0).max(10000), is_active: z.boolean() });
+const catalogContext = { q: z.string().max(100).optional(), estado: z.enum(["todos", "activas", "inactivas"]).optional(), pagina: z.string().regex(/^\d{1,6}$/).optional() };
+const locationSchema = z.object({ ...catalogContext, id: z.string().uuid().optional(), name: z.string().trim().min(2).max(100), zone: z.string().trim().min(2).max(100), sort_order: z.coerce.number().int().min(0).max(10000), is_active: z.boolean() });
+const categorySchema = z.object({ ...catalogContext, id: z.string().uuid().optional(), name: z.string().trim().min(2).max(100), description: z.string().trim().max(500), icon_name: z.string().trim().min(1).max(40), subcategories: z.string().max(1000), sort_order: z.coerce.number().int().min(0).max(10000), is_active: z.boolean() });
+
+function catalogResultPath(path: string, values: { q?: string; estado?: string; pagina?: string }) {
+  const params = new URLSearchParams();
+  if (values.q) params.set("q", values.q);
+  if (values.estado && values.estado !== "todos") params.set("estado", values.estado);
+  if (values.pagina) params.set("pagina", values.pagina);
+  params.set("actualizado", "1");
+  return `${path}?${params.toString()}`;
+}
 
 export async function saveLocationAction(formData: FormData) {
   const session = await requireAdmin("/admin/ubicaciones");
   const idText = formString(formData, "id");
-  const parsed = locationSchema.safeParse({ id: idText || undefined, name: formString(formData, "name"), zone: formString(formData, "zone"), sort_order: formString(formData, "sort_order"), is_active: formData.get("is_active") === "on" });
+  const parsed = locationSchema.safeParse({ id: idText || undefined, name: formString(formData, "name"), zone: formString(formData, "zone"), sort_order: formString(formData, "sort_order"), is_active: formData.get("is_active") === "on", q: formString(formData, "q"), estado: formString(formData, "estado") || undefined, pagina: formString(formData, "pagina") || undefined });
   if (!parsed.success) redirect("/admin/ubicaciones?error=validation");
-  const values = { name: parsed.data.name, slug: slugify(parsed.data.name), zone: parsed.data.zone, sort_order: parsed.data.sort_order, is_active: parsed.data.is_active };
-  const result = parsed.data.id
-    ? await session.supabase.from("locations").update(values).eq("id", parsed.data.id)
-    : await session.supabase.from("locations").insert(values);
-  if (result.error) redirect("/admin/ubicaciones?error=save");
-  const entityId = parsed.data.id ?? parsed.data.name;
-  if (!await recordAdminAction(session, parsed.data.id ? "update" : "create", "location", entityId, { name: parsed.data.name })) redirect("/admin/ubicaciones?error=audit");
+  const { data: saved, error } = await session.supabase.rpc("admin_save_location", { p_id: parsed.data.id ?? null, p_name: parsed.data.name, p_slug: slugify(parsed.data.name), p_zone: parsed.data.zone, p_sort_order: parsed.data.sort_order, p_is_active: parsed.data.is_active });
+  if (error || !saved) redirect("/admin/ubicaciones?error=save");
   revalidatePath("/admin/ubicaciones"); revalidatePath("/");
-  redirect("/admin/ubicaciones?actualizado=1");
+  revalidatePath("/admin/auditoria");
+  redirect(catalogResultPath("/admin/ubicaciones", parsed.data.id ? parsed.data : { estado: "todos", pagina: "1" }));
 }
 
 export async function saveCategoryAction(formData: FormData) {
   const session = await requireAdmin("/admin/categorias");
   const idText = formString(formData, "id");
-  const parsed = categorySchema.safeParse({ id: idText || undefined, name: formString(formData, "name"), description: formString(formData, "description"), icon_name: formString(formData, "icon_name") || "Briefcase", subcategories: formString(formData, "subcategories"), sort_order: formString(formData, "sort_order"), is_active: formData.get("is_active") === "on" });
+  const parsed = categorySchema.safeParse({ id: idText || undefined, name: formString(formData, "name"), description: formString(formData, "description"), icon_name: formString(formData, "icon_name") || "Briefcase", subcategories: formString(formData, "subcategories"), sort_order: formString(formData, "sort_order"), is_active: formData.get("is_active") === "on", q: formString(formData, "q"), estado: formString(formData, "estado") || undefined, pagina: formString(formData, "pagina") || undefined });
   if (!parsed.success) redirect("/admin/categorias?error=validation");
-  const values = { name: parsed.data.name, slug: slugify(parsed.data.name), description: parsed.data.description || null, icon_name: parsed.data.icon_name, subcategories: parsed.data.subcategories.split(/\r?\n/).map((item) => item.trim()).filter(Boolean), sort_order: parsed.data.sort_order, is_active: parsed.data.is_active };
-  const result = parsed.data.id
-    ? await session.supabase.from("categories").update(values).eq("id", parsed.data.id)
-    : await session.supabase.from("categories").insert(values);
-  if (result.error) redirect("/admin/categorias?error=save");
-  if (!await recordAdminAction(session, parsed.data.id ? "update" : "create", "category", parsed.data.id ?? parsed.data.name, { name: parsed.data.name })) redirect("/admin/categorias?error=audit");
+  const { data: saved, error } = await session.supabase.rpc("admin_save_category", { p_id: parsed.data.id ?? null, p_name: parsed.data.name, p_slug: slugify(parsed.data.name), p_description: parsed.data.description, p_icon_name: parsed.data.icon_name, p_subcategories: parsed.data.subcategories.split(/\r?\n/).map((item) => item.trim()).filter(Boolean), p_sort_order: parsed.data.sort_order, p_is_active: parsed.data.is_active });
+  if (error || !saved) redirect("/admin/categorias?error=save");
   revalidatePath("/admin/categorias"); revalidatePath("/");
-  redirect("/admin/categorias?actualizado=1");
+  revalidatePath("/admin/auditoria");
+  redirect(catalogResultPath("/admin/categorias", parsed.data.id ? parsed.data : { estado: "todos", pagina: "1" }));
 }
