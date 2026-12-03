@@ -77,7 +77,7 @@ export function LoginForm({ nextPath, registered, initialMode }: { nextPath: str
   }
 
   return <AuthCardLayout mode={mode}><div className="flex w-full min-w-0 flex-col gap-5 lg:gap-3">
-      <header><h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">{mode === "signin" ? "Bienvenido de nuevo" : "Crea tu cuenta"}</h1><p className="mt-1 text-sm leading-5 text-[#475569]">{mode === "signin" ? "Ingresa a tu cuenta de RancoConecta." : "Comienza a conectar con tu comunidad."}</p></header>
+      <header><h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">{mode === "signin" ? "Bienvenido de nuevo" : "Quiero explorar Ranco"}</h1><p className="mt-1 text-sm leading-5 text-[#475569]">{mode === "signin" ? "Ingresa a tu cuenta de RancoConecta." : <>Alojamientos, sabores y experiencias locales.<br />Tu próximo buen recuerdo empieza aquí.</>}</p></header>
       <div role="tablist" aria-label="Acceso" className="grid grid-cols-2 rounded-lg bg-[#F8FAFC] p-1">
         <button type="button" role="tab" aria-selected={mode === "signin"} onClick={() => changeMode("signin")} className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === "signin" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}>Iniciar sesión</button>
         <button type="button" role="tab" aria-selected={mode === "signup"} onClick={() => changeMode("signup")} className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === "signup" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#475569]"}`}>Crear cuenta</button>

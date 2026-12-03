@@ -6,13 +6,12 @@ import { getPublicCatalogData } from "@/lib/queries/public-catalog";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 
 export async function NavbarData() {
+  await connection();
+
   const config = getSupabasePublicEnv();
   const catalogPromise = config
     ? getPublicCatalogData(config.url, config.key).catch(() => null)
     : Promise.resolve(null);
-
-  await connection();
-
   const sessionPromise = (async () => {
     const result = {
       initialUserName: null as string | null,

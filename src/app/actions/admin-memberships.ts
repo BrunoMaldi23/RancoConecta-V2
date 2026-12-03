@@ -7,11 +7,11 @@ import { requireAdmin } from "@/lib/auth/guards";
 
 const schema = z.object({
   provider_id: z.string().uuid(),
-  plan_tier: z.enum(["free", "semiannual", "annual"]),
+  plan_tier: z.string().regex(/^[a-z][a-z0-9_]{1,49}$/),
   expires_at: z.string().optional(),
   q: z.string().max(100).optional(),
   estado: z.enum(["todos", "vigente", "por_vencer", "vencida", "base"]).optional(),
-  plan: z.enum(["todos", "free", "semiannual", "annual"]).optional(),
+  plan: z.string().regex(/^(todos|[a-z][a-z0-9_]{1,49})$/).optional(),
   pagina: z.string().regex(/^\d{1,6}$/).optional(),
 });
 

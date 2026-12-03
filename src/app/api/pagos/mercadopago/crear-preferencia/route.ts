@@ -4,10 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import { getSiteOrigin } from "@/lib/site-origin";
 import { cleanEnvValue } from "@/lib/supabase/env";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { planFallbacks, type PaidPlanCode } from "@/lib/plans";
+import { paidPlanCodes, planFallbacks, type PaidPlanCode } from "@/lib/plans";
 
 const schema = z.object({
-  plan: z.enum(["semiannual", "annual"]),
+  plan: z.enum(paidPlanCodes),
   billing_rut: z.string().trim().max(20).optional().default(""),
   billing_business_name: z.string().trim().max(160).optional().default(""),
   billing_giro: z.string().trim().max(160).optional().default(""),
@@ -36,8 +36,8 @@ export async function POST(request: Request) {
   const { data: openRequest, error: openRequestError } = await supabase.from("subscription_payments").select("id, status, created_at").eq("provider_id", provider.id).in("status", ["pending_activation", "pending", "in_process"]).limit(1).maybeSingle();
   if (openRequestError) return NextResponse.json({ error: "No pudimos comprobar si tienes otra solicitud pendiente." }, { status: 503 });
   if (openRequest) return NextResponse.json({ error: openRequest.status === "pending_activation" ? "Ya tienes una solicitud de lanzamiento pendiente de aprobación." : "Ya tienes un pago pendiente de confirmación." }, { status: 409 });
-  const planTier = parsed.data.plan as PaidPlanCode;
-  const { data: configuredPlan, error: planReadError } = await supabase.from("subscription_plans").select("code, name, price_clp, billing_period_label, duration_days, is_active").eq("code", planTier).maybeSingle();
+  const planTier: PaidPlanCode = parsed.data.plan;
+  const { data: configuredPlan, error: planReadError } = await supabase.from("subscription_plans").select("code, name, price_clp, billing_period_label, duration_days, is_active").eq("code", planTier).eq("is_active", true).maybeSingle();
   if (!planReadError && !configuredPlan) return NextResponse.json({ error: "Este plan no está activo o disponible." }, { status: 409 });
   const fallback = planFallbacks[planTier];
   const planName = configuredPlan?.name?.trim() || fallback.name;

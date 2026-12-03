@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendPaymentReceipt } from "@/lib/email/resend";
 import { cleanEnvValue } from "@/lib/supabase/env";
-import { planFallbacks, type PaidPlanCode } from "@/lib/plans";
+import { paidPlanCodes, planFallbacks, type PaidPlanCode } from "@/lib/plans";
 import { z } from "zod";
 
 function validSignature(url: URL, signature: string | null, requestId: string | null, secret: string) {
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   const payment = await paymentResponse.json() as { id: number; status: string; external_reference?: string; preference_id?: string; transaction_amount?: number; currency_id?: string; date_approved?: string; metadata?: Record<string, string> };
   let reference: unknown;
   try { reference = JSON.parse(payment.external_reference ?? ""); } catch { reference = null; }
-  const parsedReference = z.object({ provider_id: z.string().uuid(), user_id: z.string().uuid(), plan_type: z.enum(["semiannual", "annual"]) }).safeParse(reference);
+  const parsedReference = z.object({ provider_id: z.string().uuid(), user_id: z.string().uuid(), plan_type: z.enum(paidPlanCodes) }).safeParse(reference);
   if (!parsedReference.success) return NextResponse.json({ error: "Referencia de pago inválida." }, { status: 400 });
   const { provider_id: providerId, user_id: userId, plan_type: planTier } = parsedReference.data;
   let admin: ReturnType<typeof createAdminClient>;
