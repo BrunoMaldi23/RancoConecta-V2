@@ -19,8 +19,10 @@ type BusinessMetrics = {
   confirmed_payments_total: number;
   confirmed_payments_period: number;
   pending_payment_requests: number;
+  rejected_payment_requests: number;
   active_plan_value_clp: number;
-  memberships_by_plan: { free: number; semiannual: number; annual: number };
+  memberships_by_plan: Record<string, number>;
+  plan_breakdown: { code: string; name: string; count: number; expiring_30_days: number }[];
   expiring_30_days: number;
   expired_memberships: number;
   top_providers: RankedProvider[];
@@ -55,7 +57,7 @@ function Breakdown({ title, rows }: { title: string; rows: NamedCount[] }) {
   </div>;
 }
 
-export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ launch_payment?: string }> }) {
+export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ launch_payment?: string; exclude_qa?: string }> }) {
   const { supabase } = await requireAdmin("/admin");
   const search = await searchParams;
   const now = new Date();
@@ -64,7 +66,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
     supabase.from("providers").select("id", { count: "exact", head: true }).eq("verification_status", "pending"),
     supabase.from("subscription_payments").select("id", { count: "exact", head: true }).eq("status", "pending_activation"),
     supabase.from("providers").select("id", { count: "exact", head: true }).eq("subscription_status", "active").gt("subscription_expires_at", now.toISOString()).lte("subscription_expires_at", new Date(now.getTime() + 30 * 86400000).toISOString()),
-    supabase.rpc("admin_business_metrics", { p_days: 30 }),
+    supabase.rpc("admin_business_metrics", { p_days: 30, p_exclude_qa: search.exclude_qa === "1" }),
   ]);
   const metrics = metricsResult.data as unknown as BusinessMetrics | null;
   const failed = [active, pending, launch, expiring].some((result) => result.error);
@@ -86,15 +88,16 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
         <Stat title="Vencen en 30 días" value={expiring.error ? null : expiring.count ?? 0} icon="expiry" href="/admin/membresias?estado=por_vencer" hint="Preparar renovación" />
       </section>
 
-      {metricsResult.error || !metrics ? <DataUnavailable>Las métricas comerciales no están disponibles. Comprueba que la migración 011 esté aplicada y que la función de resumen esté activa.</DataUnavailable> : <>
+      {metricsResult.error || !metrics ? <DataUnavailable>Las métricas comerciales no están disponibles. Comprueba que la migración 013 esté aplicada y que la función de resumen esté activa.</DataUnavailable> : <>
         <section className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-5" aria-labelledby="traffic-title">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="traffic-title" className="text-lg font-semibold text-slate-900">Visitas e interacción</h2><p className="mt-1 text-sm leading-5 text-slate-600">Actividad registrada en los últimos {metrics.period_days} días. Las visitas generales cuentan Inicio y Empresas; no representan visitantes únicos.</p></div><span className="rounded-full bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">Datos de analytics_events</span></div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="traffic-title" className="text-lg font-semibold text-slate-900">Visitas e interacción</h2><p className="mt-1 text-sm leading-5 text-slate-600">Actividad registrada en los últimos {metrics.period_days} días. Las visitas generales cuentan Inicio y Empresas; no representan visitantes únicos.</p></div><div className="flex flex-wrap items-center gap-2"><Link href={search.exclude_qa === "1" ? "/admin" : "/admin?exclude_qa=1"} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">{search.exclude_qa === "1" ? "Incluyendo QA-SEED" : "Excluir QA-SEED"}</Link><span className="rounded-full bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">Datos de Supabase</span></div></div>
           <div className="mt-5 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <NumberTile label="Visitas públicas" value={metrics.page_views} icon={Eye} hint="Inicio y Empresas" />
             <NumberTile label="Vistas de ficha" value={metrics.profile_views} icon={BriefcaseBusiness} hint="Perfiles de proveedores" />
             <NumberTile label="Clics en WhatsApp" value={metrics.whatsapp_clicks} icon={MessageCircle} hint="Intención de contacto" />
             <NumberTile label="Cotizaciones enviadas" value={metrics.quotes_sent} icon={CreditCard} hint="Solicitudes B2B" />
           </div>
+          <p className="mt-3 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900">Interacciones por vistas de ficha: <strong className="tabular-nums">{metrics.profile_views ? (((metrics.whatsapp_clicks + metrics.quotes_sent) / metrics.profile_views) * 100).toLocaleString("es-CL", { maximumFractionDigits: 1 }) : "0"}%</strong> ({metrics.whatsapp_clicks + metrics.quotes_sent} contactos registrados / {metrics.profile_views} vistas). Cuenta eventos, no personas únicas.</p>
           <p className="mt-3 inline-flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600"><Star size={15} className="text-amber-600" />Reseñas visibles nuevas en el período: <strong className="tabular-nums text-slate-900">{metrics.visible_reviews.toLocaleString("es-CL")}</strong></p>
           <div className="mt-5 border-t border-slate-100 pt-4">
             <h3 className="text-sm font-semibold text-slate-800">Fichas con más vistas</h3>
@@ -107,7 +110,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
           <div className="mt-5 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="min-w-0 rounded-lg border border-slate-200/70 p-4">
               <h3 className="text-sm font-semibold text-slate-800">Fichas públicas por plan vigente</h3>
-              <dl className="mt-4 grid grid-cols-3 gap-2 text-center"><div className="min-w-0 rounded-lg bg-slate-50 p-3"><dt className="truncate text-xs text-slate-600">Base</dt><dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{metrics.memberships_by_plan.free.toLocaleString("es-CL")}</dd></div><div className="min-w-0 rounded-lg bg-slate-50 p-3"><dt className="truncate text-xs text-slate-600">Semestral</dt><dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{metrics.memberships_by_plan.semiannual.toLocaleString("es-CL")}</dd></div><div className="min-w-0 rounded-lg bg-slate-50 p-3"><dt className="truncate text-xs text-slate-600">Anual</dt><dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{metrics.memberships_by_plan.annual.toLocaleString("es-CL")}</dd></div></dl>
+              {metrics.plan_breakdown.length ? <dl className="mt-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-3">{metrics.plan_breakdown.map((plan) => <div key={plan.code} className="min-w-0 rounded-lg bg-slate-50 p-3"><dt className="truncate text-xs text-slate-600" title={plan.name}>{plan.name}</dt><dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{plan.count.toLocaleString("es-CL")}</dd>{plan.expiring_30_days > 0 && <dd className="mt-1 text-xs text-amber-800">{plan.expiring_30_days} vencen pronto</dd>}</div>)}</dl> : <p className="mt-4 text-sm text-slate-500">No hay planes activos configurados.</p>}
               <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-slate-100 pt-3 text-sm"><span className="text-slate-600">Vencen en 30 días <strong className="ml-1 tabular-nums text-slate-900">{metrics.expiring_30_days.toLocaleString("es-CL")}</strong></span><span className="text-slate-600">Vencidas o inactivas <strong className="ml-1 tabular-nums text-slate-900">{metrics.expired_memberships.toLocaleString("es-CL")}</strong></span></div>
             </div>
             <div className="min-w-0 rounded-lg border border-slate-200/70 p-4">
@@ -115,6 +118,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2"><div className="min-w-0"><p className="text-xs text-slate-600">Acumulada</p><p className="mt-1 break-words text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{formatClp(metrics.confirmed_revenue_total_clp)}</p><p className="mt-1 text-xs text-slate-500">{metrics.confirmed_payments_total.toLocaleString("es-CL")} pagos aprobados</p></div><div className="min-w-0"><p className="text-xs text-slate-600">Últimos 30 días</p><p className="mt-1 break-words text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{formatClp(metrics.confirmed_revenue_period_clp)}</p><p className="mt-1 text-xs text-slate-500">{metrics.confirmed_payments_period.toLocaleString("es-CL")} pagos aprobados</p></div></div>
               <p className="mt-4 border-t border-slate-100 pt-3 text-sm leading-5 text-slate-600">Valor de lista de membresías pagadas vigentes: <strong className="tabular-nums text-slate-900">{formatClp(metrics.active_plan_value_clp)}</strong>. Es una estimación al precio actual, no dinero recaudado.</p>
               {metrics.pending_payment_requests > 0 && <p className="mt-2 text-xs text-amber-800">Hay {metrics.pending_payment_requests.toLocaleString("es-CL")} pagos o solicitudes pendientes; no se incluyen en la recaudación.</p>}
+              {metrics.rejected_payment_requests > 0 && <p className="mt-1 text-xs text-rose-700">{metrics.rejected_payment_requests.toLocaleString("es-CL")} pagos fueron rechazados o cancelados.</p>}
             </div>
           </div>
         </section>
