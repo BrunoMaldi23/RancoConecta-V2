@@ -144,7 +144,7 @@ export function NavbarSearch({ variant, locations, categories, providers }: Prop
   </div>;
 
   return <div ref={rootRef} onKeyDown={handleKeys} aria-busy={isPending} className={`relative ${isDesktop ? "hidden w-full max-w-[600px] md:block" : "w-full md:hidden"}`}>
-    <form onSubmit={submitSearch} role="search" className={`flex items-center gap-2 bg-white ${isDesktop ? "rounded-full border border-[#E2E8F0] py-1.5 pl-5 pr-2 shadow-[0_2px_12px_rgba(15,23,42,0.06)]" : "border-t border-[#E2E8F0] px-4 py-2.5"}`}>
+    <form onSubmit={submitSearch} role="search" className={`flex items-center gap-2 bg-white ${isDesktop ? "h-[54px] rounded-full border border-[#E2E8F0] py-1.5 pl-5 pr-2 shadow-[0_2px_12px_rgba(15,23,42,0.06)]" : "border-t border-[#E2E8F0] px-4 py-2.5"}`}>
       <input type="hidden" name="location" value={location} />
       {input}
       {locationPicker}
