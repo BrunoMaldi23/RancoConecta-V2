@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, BadgeCheck, Camera, FileText, MessageCircle, Pencil, Star } from "lucide-react";
-import { addProviderServiceAction, deleteProviderPhotoAction, deleteProviderServiceAction, replyToReviewAction, setProviderPhotoCoverAction, updateProviderAction, updateProviderServiceAction, updateQuoteStatusAction, uploadProviderPhotoAction } from "@/app/actions/sprint3";
+import { ArrowUpRight, BadgeCheck, Camera, FileText, MessageCircle, Pencil, Star, Trash2 } from "lucide-react";
+import { addProviderServiceAction, deleteProviderPhotoAction, deleteProviderServiceAction, removeProviderAvatarAction, replyToReviewAction, setProviderPhotoCoverAction, updateProviderAction, updateProviderServiceAction, updateQuoteStatusAction, uploadProviderAvatarAction, uploadProviderPhotoAction } from "@/app/actions/sprint3";
 import { DataUnavailable, EmptyState, Field, Notice, PanelNav, SubmitButton, TextAreaField, WorkspaceFrame, WorkspaceHeader, WorkspaceSection, formatDate } from "@/components/workspace/WorkspaceUI";
 import { QueryNotice } from "@/components/workspace/QueryNotice";
 import { requireUser } from "@/lib/auth/guards";
@@ -47,12 +47,13 @@ export default async function ProviderPanelPage({ searchParams }: { searchParams
   const completion = Math.round(completedFields / 7 * 100);
   const dataError = providerError || categories.error || locations.error || photos.error || services.error || quotes.error || reviews.error || subscriptions.error || viewCount.error || whatsappCount.error || quoteCount.error;
   const publicUrl = getSupabasePublicEnv()?.url;
-  const errorMessage = search.error === "photo_limit" ? "Puedes mantener hasta cinco fotografías en tu portafolio. Elimina una antes de subir otra." : search.error === "photo" ? "Usa una imagen JPG, PNG o WebP de hasta 8 MB y vuelve a intentar." : search.error === "validation" ? "Revisa los campos: el RUT, teléfono, categoría, localidad y zonas de cobertura deben ser válidos y estar disponibles." : search.error ? "No pudimos guardar ese cambio. Revisa los datos y vuelve a intentarlo." : null;
+  const errorMessage = search.error === "avatar" ? "No pudimos actualizar la foto. Usa una imagen JPG, PNG o WebP de hasta 5 MB." : search.error === "photo_limit" ? "Puedes mantener hasta cinco fotografías en tu portafolio. Elimina una antes de subir otra." : search.error === "photo" ? "Usa una imagen JPG, PNG o WebP de hasta 8 MB y vuelve a intentar." : search.error === "validation" ? "Revisa los campos: el RUT, teléfono, categoría, localidad y zonas de cobertura deben ser válidos y estar disponibles." : search.error ? "No pudimos guardar ese cambio. Revisa los datos y vuelve a intentarlo." : null;
+  const updatedMessage = search.actualizado === "avatar" ? "Foto de perfil del negocio actualizada." : search.actualizado === "avatar_quitado" ? "Foto de perfil del negocio eliminada." : search.actualizado === "ficha" ? "Datos de la ficha actualizados." : search.actualizado === "foto" ? "Fotografía del portafolio actualizada." : search.actualizado ? "Cambios guardados." : null;
 
   return <WorkspaceFrame width="max-w-[1360px]">
     <WorkspaceHeader title="Panel del proveedor" description={providerData ? `Administra la ficha de ${providerData.business_name}, sus servicios y solicitudes recibidas.` : "Consulta el estado de tu ficha de proveedor."} actions={providerData ? <Link href={`/proveedor/${providerData.slug}`} className="inline-flex items-center gap-2 rounded-md border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Ver ficha pública <ArrowUpRight size={16} /></Link> : undefined} />
     {errorMessage && <QueryNotice active param="error" value={search.error} tone="error">{errorMessage}</QueryNotice>}
-    {search.actualizado && <QueryNotice active param="actualizado" value={search.actualizado}>Cambios guardados.</QueryNotice>}
+    {updatedMessage && <QueryNotice active param="actualizado" value={search.actualizado}>{updatedMessage}</QueryNotice>}
     {dataError ? <DataUnavailable>Algunas secciones no están disponibles. Confirma que la migración de permisos del Sprint 3 esté aplicada.</DataUnavailable> : null}
     {!providerData ? <EmptyState title={providerError ? "No pudimos comprobar tu ficha" : "Aún no tienes una ficha de proveedor"} href={!providerError ? "/registro-proveedor" : undefined} linkLabel={!providerError ? "Crear mi ficha" : undefined}>{providerError ? "No se pudo consultar tu ficha ahora. Inténtalo nuevamente más tarde." : "Registra tu negocio u oficio para administrar su información, fotos, servicios y solicitudes desde este panel."}</EmptyState> : <div className="flex flex-col gap-6 lg:flex-row">
       <PanelNav kind="provider" />
@@ -69,6 +70,22 @@ export default async function ProviderPanelPage({ searchParams }: { searchParams
         </WorkspaceSection>
 
         <WorkspaceSection id="ficha" title="Mi ficha y cobertura" description="Mantén al día la información que aparece en tu perfil público.">
+          <div id="identidad" className="mb-6 flex min-w-0 flex-col gap-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:flex-row sm:items-center sm:p-5">
+            <div className="flex shrink-0 items-center gap-3">
+              {providerData.avatar_url ? <Image src={providerData.avatar_url} alt={`Foto de ${providerData.business_name}`} width={80} height={80} unoptimized className="size-20 rounded-full border border-[#E2E8F0] bg-white object-cover" /> : <span aria-hidden="true" className="flex size-20 items-center justify-center rounded-full border border-emerald-100 bg-emerald-50 text-xl font-semibold text-emerald-800">{providerData.business_name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase("es-CL")).join("")}</span>}
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-semibold text-[#0F172A]">Foto de perfil del negocio</h3>
+              <p className="mt-1 text-sm leading-5 text-[#475569]">Aparece junto al nombre de tu ficha y ayuda a que las personas reconozcan tu negocio. JPG, PNG o WebP · máximo 5 MB.</p>
+              <div className="mt-3 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end">
+                <form action={uploadProviderAvatarAction} className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-end">
+                  <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm font-medium text-[#0F172A]">Seleccionar foto<input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required className="min-w-0 rounded-md border border-[#CBD5E1] bg-white p-2 text-sm font-normal" /></label>
+                  <SubmitButton pendingLabel="Guardando foto…"><span className="inline-flex items-center gap-2 whitespace-nowrap"><Camera size={16} />{providerData.avatar_url ? "Cambiar foto" : "Subir foto"}</span></SubmitButton>
+                </form>
+                {providerData.avatar_url && <form action={removeProviderAvatarAction}><SubmitButton tone="secondary" pendingLabel="Quitando…" className="border-0 px-2 text-rose-700 hover:bg-rose-50"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Trash2 size={15} />Quitar foto</span></SubmitButton></form>}
+              </div>
+            </div>
+          </div>
           <form action={updateProviderAction} className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field label="Nombre comercial" name="business_name" defaultValue={providerData.business_name} required maxLength={120} />
             <label className="flex flex-col gap-1.5 text-sm font-medium text-[#0F172A]">Categoría<select className="w-full rounded-md border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm" name="category_id" defaultValue={providerData.category_id} required>{(categories.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>

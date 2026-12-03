@@ -26,9 +26,17 @@ function slugify(value: string) {
 
 async function ownProvider() {
   const session = await requireUser("/panel");
-  const { data: provider } = await session.supabase.from("providers").select("id, owner_id, business_name").eq("owner_id", session.user.id).maybeSingle();
+  const { data: provider } = await session.supabase.from("providers").select("id, owner_id, business_name, slug").eq("owner_id", session.user.id).maybeSingle();
   if (!provider) redirect("/registro-proveedor");
   return { ...session, provider };
+}
+
+function portfolioPathFromPublicUrl(url: string | null) {
+  if (!url) return null;
+  const marker = "/storage/v1/object/public/portfolio/";
+  const markerIndex = url.indexOf(marker);
+  if (markerIndex < 0) return null;
+  try { return decodeURIComponent(url.slice(markerIndex + marker.length).split("?")[0]); } catch { return null; }
 }
 
 export async function removeSavedProviderAction(formData: FormData) {
@@ -87,13 +95,16 @@ export async function deleteAccountAction(formData: FormData) {
   const { supabase, user } = await requireUser("/cuenta");
   if (formString(formData, "confirmation") !== "ELIMINAR") redirect(`${profilePath}?error=confirmation`);
 
-  const { data: providers, error: providerError } = await supabase.from("providers").select("id").eq("owner_id", user.id);
+  const { data: providers, error: providerError } = await supabase.from("providers").select("*").eq("owner_id", user.id);
   if (providerError) redirect(`${profilePath}?error=delete`);
   const providerIds = (providers ?? []).map((provider) => provider.id);
   if (providerIds.length) {
     const { data: photos, error: photoError } = await supabase.from("provider_photos").select("storage_path").in("provider_id", providerIds);
     if (photoError) redirect(`${profilePath}?error=delete`);
-    const paths = (photos ?? []).map((photo) => photo.storage_path);
+    const paths = [
+      ...(photos ?? []).map((photo) => photo.storage_path),
+      ...providers.map((provider) => portfolioPathFromPublicUrl(provider.avatar_url ?? null)).filter((path): path is string => Boolean(path)),
+    ];
     if (paths.length) {
       const { error: storageError } = await supabase.storage.from("portfolio").remove(paths);
       if (storageError) redirect(`${profilePath}?error=delete`);
@@ -150,6 +161,48 @@ export async function updateProviderAction(formData: FormData) {
   revalidatePath(providerPath);
   revalidatePath(`/proveedor`);
   redirect(`${providerPath}?actualizado=ficha#ficha`);
+}
+
+export async function uploadProviderAvatarAction(formData: FormData) {
+  const session = await ownProvider();
+  const { data: currentProvider, error: providerError } = await session.supabase.from("providers").select("*").eq("id", session.provider.id).eq("owner_id", session.user.id).maybeSingle();
+  if (providerError || !currentProvider) redirect(`${providerPath}?error=avatar#identidad`);
+  const file = formData.get("avatar");
+  if (!(file instanceof File) || file.size <= 0 || file.size > 5 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    redirect(`${providerPath}?error=avatar#identidad`);
+  }
+
+  const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
+  const objectPath = `${session.user.id}/${session.provider.id}/avatar-${crypto.randomUUID()}.${extension}`;
+  const { error: uploadError } = await session.supabase.storage.from("portfolio").upload(objectPath, file, { contentType: file.type, upsert: false });
+  if (uploadError) redirect(`${providerPath}?error=avatar#identidad`);
+
+  const { data: publicData } = session.supabase.storage.from("portfolio").getPublicUrl(objectPath);
+  const { error: updateError } = await session.supabase.from("providers").update({ avatar_url: publicData.publicUrl, updated_at: new Date().toISOString() }).eq("id", session.provider.id).eq("owner_id", session.user.id);
+  if (updateError) {
+    await session.supabase.storage.from("portfolio").remove([objectPath]);
+    redirect(`${providerPath}?error=avatar#identidad`);
+  }
+
+  const previousPath = portfolioPathFromPublicUrl(currentProvider.avatar_url ?? null);
+  if (previousPath && previousPath !== objectPath) await session.supabase.storage.from("portfolio").remove([previousPath]);
+  revalidatePath(providerPath);
+  revalidatePath(`/proveedor/${session.provider.slug}`);
+  redirect(`${providerPath}?actualizado=avatar#identidad`);
+}
+
+export async function removeProviderAvatarAction() {
+  const session = await ownProvider();
+  const { data: currentProvider, error: providerError } = await session.supabase.from("providers").select("*").eq("id", session.provider.id).eq("owner_id", session.user.id).maybeSingle();
+  if (providerError || !currentProvider) redirect(`${providerPath}?error=avatar#identidad`);
+  const { error } = await session.supabase.from("providers").update({ avatar_url: null, updated_at: new Date().toISOString() }).eq("id", session.provider.id).eq("owner_id", session.user.id);
+  if (error) redirect(`${providerPath}?error=avatar#identidad`);
+
+  const objectPath = portfolioPathFromPublicUrl(currentProvider.avatar_url ?? null);
+  if (objectPath) await session.supabase.storage.from("portfolio").remove([objectPath]);
+  revalidatePath(providerPath);
+  revalidatePath(`/proveedor/${session.provider.slug}`);
+  redirect(`${providerPath}?actualizado=avatar_quitado#identidad`);
 }
 
 export async function uploadProviderPhotoAction(formData: FormData) {
