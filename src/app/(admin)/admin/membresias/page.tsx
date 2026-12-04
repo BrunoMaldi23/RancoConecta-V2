@@ -84,7 +84,7 @@ export default async function AdminMembershipsPage({ searchParams }: { searchPar
   const pages = Math.max(1, Math.ceil(count / pageSize));
   if (count > 0 && page > pages) redirect(queryHref(view, state, plan, query, pages));
 
-  return <WorkspaceFrame width="max-w-[1360px]">
+  return <WorkspaceFrame width="max-w-none">
     <WorkspaceHeader title="Membresías de proveedores" description="Revisa vigencias, solicitudes de lanzamiento y cambios de plan. Cada cambio administrativo queda registrado en auditoría." />
     {search.error && <QueryNotice active param="error" value={search.error} tone="error">{search.error === "validation" ? "Selecciona un plan activo y una fecha futura para los planes pagados." : search.error === "provider" ? "No encontramos ese proveedor o la solicitud ya fue resuelta." : search.error === "plan" ? "Ese plan está inactivo y no se puede asignar." : "No se pudo guardar el cambio. Verifica que estén aplicadas las migraciones 010 y 014."}</QueryNotice>}
     {search.actualizado && <QueryNotice active param="actualizado" value={search.actualizado}>La acción se completó y quedó registrada.</QueryNotice>}

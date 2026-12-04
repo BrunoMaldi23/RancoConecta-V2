@@ -27,7 +27,7 @@ export default async function AdminLocationsPage({ searchParams }: { searchParam
   const pages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
   if ((count ?? 0) > 0 && page > pages) redirect(catalogHref(query, state, pages));
   const context = { q: query, estado: state, pagina: String(page) };
-  return <WorkspaceFrame width="max-w-[1360px]">
+  return <WorkspaceFrame width="max-w-none">
     <WorkspaceHeader title="Ubicaciones" description="Mantén ordenadas las comunas y localidades que conectan a clientes y proveedores." />
     {search.error && <QueryNotice active param="error" value={search.error} tone="error">{search.error === "validation" ? "Revisa el nombre, zona y orden de la ubicación." : "No se pudo guardar. Verifica que el nombre no esté repetido y que esté aplicada la migración 010."}</QueryNotice>}
     {search.actualizado && <QueryNotice active param="actualizado" value={search.actualizado}>La ubicación quedó guardada y auditada.</QueryNotice>}

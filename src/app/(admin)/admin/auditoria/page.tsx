@@ -67,7 +67,7 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
   const hasFilters = Boolean(query || selectedAction || selectedType || from || until);
   if ((count ?? 0) > 0 && page > pages) redirect(href(pages));
 
-  return <WorkspaceFrame width="max-w-[1360px]">
+  return <WorkspaceFrame width="max-w-none">
     <WorkspaceHeader title="Auditoría" description="Investiga quién hizo cada cambio, sobre qué registro y en qué fecha." />
     <div className="flex min-w-0 flex-col gap-6 lg:flex-row"><PanelNav kind="admin" /><div className="min-w-0 flex-1"><WorkspaceSection title="Actividad administrativa" description="La bitácora conserva el contexto de la búsqueda mientras recorres las páginas.">
       <form action="/admin/auditoria" className="mb-5 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6 xl:items-end">

@@ -57,16 +57,17 @@ function Breakdown({ title, rows }: { title: string; rows: NamedCount[] }) {
   </div>;
 }
 
-export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ launch_payment?: string; exclude_qa?: string }> }) {
+export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ launch_payment?: string; exclude_qa?: string; dias?: string }> }) {
   const { supabase } = await requireAdmin("/admin");
   const search = await searchParams;
+  const periodDays = [7, 30, 90].includes(Number(search.dias)) ? Number(search.dias) : 30;
   const now = new Date();
   const [active, pending, launch, expiring, metricsResult] = await Promise.all([
     supabase.from("providers").select("id", { count: "exact", head: true }).eq("is_active", true).eq("verification_status", "approved").or(publicPlanVisibilityFilter()),
     supabase.from("providers").select("id", { count: "exact", head: true }).eq("verification_status", "pending"),
     supabase.from("subscription_payments").select("id", { count: "exact", head: true }).eq("status", "pending_activation"),
     supabase.from("providers").select("id", { count: "exact", head: true }).eq("subscription_status", "active").gt("subscription_expires_at", now.toISOString()).lte("subscription_expires_at", new Date(now.getTime() + 30 * 86400000).toISOString()),
-    supabase.rpc("admin_business_metrics", { p_days: 30, p_exclude_qa: search.exclude_qa === "1" }),
+    supabase.rpc("admin_business_metrics", { p_days: periodDays, p_exclude_qa: search.exclude_qa === "1" }),
   ]);
   const metrics = metricsResult.data as unknown as BusinessMetrics | null;
   const failed = [active, pending, launch, expiring].some((result) => result.error);
@@ -76,13 +77,13 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
     { count: expiring.count ?? 0, title: "Membresías por vencer", text: "Contactar a proveedores cuyo plan vence en los próximos 30 días.", href: "/admin/membresias?estado=por_vencer", action: "Ver vencimientos" },
   ];
 
-  return <WorkspaceFrame width="max-w-[1360px]">
-    <WorkspaceHeader title="Administración" description="Atiende primero las tareas que afectan la publicación y continuidad de los proveedores." />
+  return <WorkspaceFrame width="max-w-none">
+    <WorkspaceHeader title="Resumen general" description="Supervisa la actividad y gestión de RancoConecta." />
     {search.launch_payment && <QueryNotice active param="launch_payment" value={search.launch_payment} tone="error">La solicitud ya no se puede aprobar desde aquí. Revisa su estado en Membresías.</QueryNotice>}
     {failed && <DataUnavailable>Algunos indicadores operativos no están disponibles. Comprueba los permisos RLS de administración.</DataUnavailable>}
     <div className="flex min-w-0 flex-col gap-6 lg:flex-row"><PanelNav kind="admin" /><div className="min-w-0 flex-1 space-y-6">
       <section aria-label="Indicadores operativos" className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat title="Fichas públicas" value={active.error ? null : active.count ?? 0} icon="provider" href="/admin/membresias" hint="Gestionar" />
+        <Stat title="Fichas públicas" value={active.error ? null : active.count ?? 0} icon="provider" href="/admin/proveedores?estado=activos&verificacion=approved" hint="Gestionar" />
         <Stat title="Pendientes de revisión" value={pending.error ? null : pending.count ?? 0} icon="review" href="/admin/moderacion?estado=pending" hint="Revisar" />
         <Stat title="Solicitudes de lanzamiento" value={launch.error ? null : launch.count ?? 0} icon="membership" href="/admin/membresias?vista=solicitudes" hint="Revisar" />
         <Stat title="Vencen en 30 días" value={expiring.error ? null : expiring.count ?? 0} icon="expiry" href="/admin/membresias?estado=por_vencer" hint="Preparar renovación" />
@@ -90,7 +91,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
 
       {metricsResult.error || !metrics ? <DataUnavailable>Las métricas comerciales no están disponibles. Comprueba que la migración 013 esté aplicada y que la función de resumen esté activa.</DataUnavailable> : <>
         <section className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-5" aria-labelledby="traffic-title">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="traffic-title" className="text-lg font-semibold text-slate-900">Visitas e interacción</h2><p className="mt-1 text-sm leading-5 text-slate-600">Actividad registrada en los últimos {metrics.period_days} días. Las visitas generales cuentan Inicio y Empresas; no representan visitantes únicos.</p></div><div className="flex flex-wrap items-center gap-2"><Link href={search.exclude_qa === "1" ? "/admin" : "/admin?exclude_qa=1"} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">{search.exclude_qa === "1" ? "Incluyendo QA-SEED" : "Excluir QA-SEED"}</Link><span className="rounded-full bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">Datos de Supabase</span></div></div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="traffic-title" className="text-lg font-semibold text-slate-900">Visitas e interacción</h2><p className="mt-1 text-sm leading-5 text-slate-600">Actividad registrada en los últimos {metrics.period_days} días. Las visitas generales cuentan Inicio y Empresas; no representan visitantes únicos.</p></div><div className="flex flex-wrap items-center gap-2"><div role="group" aria-label="Período de estadísticas" className="inline-flex rounded-lg border border-slate-200 bg-white p-1">{[7, 30, 90].map((days) => <Link key={days} href={`/admin?dias=${days}${search.exclude_qa === "1" ? "&exclude_qa=1" : ""}`} aria-current={periodDays === days ? "true" : undefined} className={`rounded-md px-2.5 py-1.5 text-xs font-medium ${periodDays === days ? "bg-emerald-50 text-emerald-800" : "text-slate-600 hover:bg-slate-50"}`}>{days} días</Link>)}</div><Link href={`/admin?dias=${periodDays}${search.exclude_qa === "1" ? "" : "&exclude_qa=1"}`} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">{search.exclude_qa === "1" ? "Incluir QA-SEED" : "Excluir QA-SEED"}</Link><span className="rounded-full bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">Datos de Supabase</span></div></div>
           <div className="mt-5 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <NumberTile label="Visitas públicas" value={metrics.page_views} icon={Eye} hint="Inicio y Empresas" />
             <NumberTile label="Vistas de ficha" value={metrics.profile_views} icon={BriefcaseBusiness} hint="Perfiles de proveedores" />

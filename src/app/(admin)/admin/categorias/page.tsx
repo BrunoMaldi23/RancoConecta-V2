@@ -29,7 +29,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
   if ((count ?? 0) > 0 && page > pages) redirect(catalogHref(query, state, pages));
   const context = { q: query, estado: state, pagina: String(page) };
 
-  return <WorkspaceFrame width="max-w-[1360px]">
+  return <WorkspaceFrame width="max-w-none">
     <WorkspaceHeader title="Categorías" description="Mantén claros los rubros para que las personas encuentren los servicios de la cuenca." />
     {search.error && <QueryNotice active param="error" value={search.error} tone="error">{search.error === "validation" ? "Revisa el nombre, icono y orden de la categoría." : "No se pudo guardar. Verifica que el nombre no esté repetido y que esté aplicada la migración 010."}</QueryNotice>}
     {search.actualizado && <QueryNotice active param="actualizado" value={search.actualizado}>La categoría quedó guardada y auditada.</QueryNotice>}

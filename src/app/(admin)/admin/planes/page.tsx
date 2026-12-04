@@ -7,7 +7,7 @@ export default async function AdminPlansPage({ searchParams }: { searchParams: P
   const [{ supabase }, search] = await Promise.all([requireAdmin("/admin/planes"), searchParams]);
   const { data: plans, error } = await supabase.from("subscription_plans").select("*").order("sort_order");
 
-  return <WorkspaceFrame width="max-w-[1360px]">
+  return <WorkspaceFrame width="max-w-none">
     <WorkspaceHeader title="Planes y precios" description="Administra los nombres, períodos, precios y beneficios que ven proveedores y empresas." />
     {search.error && <QueryNotice active param="error" value={search.error} tone="error">{search.error === "validation" ? "Revisa los campos: precio, días y beneficios deben tener valores válidos." : search.error === "duplicate" ? "Ya existe un plan con ese código. Usa un código único." : "No se pudo actualizar el plan. Confirma que las migraciones 009 y 014 estén aplicadas y vuelve a intentarlo."}</QueryNotice>}
     {search.actualizado && <QueryNotice active param="actualizado" value={search.actualizado}>Plan actualizado correctamente.</QueryNotice>}
