@@ -1,12 +1,12 @@
 import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { AdminChrome } from "@/components/admin/AdminChrome";
-import { requireAdmin } from "@/lib/auth/guards";
+import { getAdminShellData } from "@/lib/admin/shell-data";
 
 async function AdminContent({ children }: { children: ReactNode }) {
   await connection();
-  const { profile } = await requireAdmin("/admin");
-  return <AdminChrome userName={profile.full_name || profile.email || "Administración"}>{children}</AdminChrome>;
+  const { profile, pendingReviewCount } = await getAdminShellData();
+  return <AdminChrome userName={profile.full_name || profile.email || "Administración"} userRole={profile.role} pendingModerationCount={pendingReviewCount}>{children}</AdminChrome>;
 }
 
 function AdminFallback() {

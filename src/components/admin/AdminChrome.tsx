@@ -4,12 +4,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, BriefcaseBusiness, ChevronRight, CreditCard, ExternalLink, FileClock, Layers3, MapPin, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Tags, UsersRound, X } from "lucide-react";
+import { BarChart3, BriefcaseBusiness, ChevronDown, ChevronRight, CreditCard, ExternalLink, FileClock, Layers3, LogOut, MapPin, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, Tags, UsersRound, X } from "lucide-react";
 import { signOutAction } from "@/app/actions/auth";
 
 const groups = [
   { label: "General", items: [{ label: "Resumen", href: "/admin", icon: BarChart3 }] },
-  { label: "Gestión de plataforma", items: [{ label: "Proveedores", href: "/admin/proveedores", icon: BriefcaseBusiness }, { label: "Moderación", href: "/admin/moderacion", icon: ShieldCheck }, { label: "Usuarios", href: "/admin/usuarios", icon: UsersRound }, { label: "Reseñas", href: "/admin/moderacion#resenas", icon: Layers3 }] },
+  { label: "Gestión de plataforma", items: [{ label: "Proveedores", href: "/admin/proveedores", icon: BriefcaseBusiness }, { label: "Moderación", href: "/admin/moderacion", icon: ShieldCheck }, { label: "Usuarios", href: "/admin/usuarios", icon: UsersRound }, { label: "Reseñas", href: "/admin/resenas", icon: Layers3 }] },
   { label: "Gestión comercial", items: [{ label: "Membresías", href: "/admin/membresias", icon: CreditCard }, { label: "Planes y precios", href: "/admin/planes", icon: Tags }] },
   { label: "Configuración territorial", items: [{ label: "Ubicaciones", href: "/admin/ubicaciones", icon: MapPin }, { label: "Categorías", href: "/admin/categorias", icon: Layers3 }] },
   { label: "Sistema", items: [{ label: "Auditoría", href: "/admin/auditoria", icon: FileClock }] },
@@ -17,7 +17,7 @@ const groups = [
 
 const routeLabels: Record<string, string> = Object.fromEntries(groups.flatMap((group) => group.items.map((item) => [item.href.split("#")[0], item.label])));
 
-export function AdminChrome({ children, userName }: { children: ReactNode; userName: string }) {
+export function AdminChrome({ children, userName, userRole, pendingModerationCount }: { children: ReactNode; userName: string; userRole: string; pendingModerationCount: number | null }) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
@@ -28,7 +28,21 @@ export function AdminChrome({ children, userName }: { children: ReactNode; userN
     const frame = window.requestAnimationFrame(() => setCollapsed(window.localStorage.getItem("rancoconecta-admin-sidebar") === "collapsed"));
     return () => window.cancelAnimationFrame(frame);
   }, []);
-  const crumbs = ["Administración", ...(pathname === "/admin" ? ["Resumen"] : pathname.split("/").filter(Boolean).slice(1).map((part) => routeLabels[`/admin/${part}`] ?? part))];
+  const detailCrumb = pathname.match(/^\/admin\/(proveedores|moderacion|usuarios|resenas)\/[^/]+$/)?.[1];
+  const detailLabels: Record<string, string> = {
+    proveedores: "Detalle del proveedor",
+    moderacion: "Revisión de ficha",
+    usuarios: "Detalle de cuenta",
+    resenas: "Detalle de reseña",
+  };
+  const crumbs = [
+    "Administración",
+    ...(pathname === "/admin"
+      ? ["Resumen"]
+      : detailCrumb
+        ? [routeLabels[`/admin/${detailCrumb}`], detailLabels[detailCrumb]]
+        : pathname.split("/").filter(Boolean).slice(1).map((part) => routeLabels[`/admin/${part}`] ?? part)),
+  ];
 
   async function signOut() {
     setSigningOut(true);
@@ -55,12 +69,14 @@ export function AdminChrome({ children, userName }: { children: ReactNode; userN
       </div>
       <nav aria-label="Navegación administrativa" className="min-h-0 flex-1 space-y-5 overflow-y-auto px-2.5 py-4">
         {groups.map((group) => <section key={group.label} aria-label={group.label}>
-          {!collapsed && <h2 className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">{group.label}</h2>}
+          {!collapsed && <h2 className="px-3 pb-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-slate-500">{group.label}</h2>}
           <ul className="space-y-1">{group.items.map(({ label, href, icon: Icon }) => {
             const targetPath = href.split("#")[0];
             const active = pathname === targetPath || (targetPath !== "/admin" && pathname.startsWith(`${targetPath}/`));
-            return <li key={href}><Link href={href} onClick={() => setMobileOpen(false)} title={collapsed ? label : undefined} aria-current={active ? "page" : undefined} className={`flex min-h-10 items-center gap-3 rounded-lg border-l-2 px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${collapsed ? "justify-center px-0" : ""} ${active ? "border-emerald-700 bg-emerald-50 text-emerald-800" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
-              <Icon size={18} strokeWidth={1.8} aria-hidden="true" />{!collapsed && <span className="min-w-0 flex-1 truncate font-medium">{label}</span>}
+            const moderationCount = targetPath === "/admin/moderacion" ? pendingModerationCount : null;
+            const accessibleLabel = label === "Moderación" && moderationCount !== null && moderationCount > 0 ? `${label}: ${moderationCount} pendientes` : label;
+            return <li key={href}><Link href={href} onClick={() => setMobileOpen(false)} title={collapsed ? accessibleLabel : undefined} aria-label={collapsed ? accessibleLabel : undefined} aria-current={active ? "page" : undefined} className={`flex min-h-10 items-center gap-3 rounded-lg border-l-2 px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${collapsed ? "justify-center px-0" : ""} ${active ? "border-emerald-700 bg-emerald-50 text-emerald-800" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+              <Icon size={18} strokeWidth={1.8} aria-hidden="true" />{!collapsed && <span className="min-w-0 flex-1 truncate font-medium">{label}</span>}{!collapsed && label === "Moderación" && moderationCount !== null && moderationCount > 0 && <span className="min-w-6 rounded-full bg-amber-50 px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums text-amber-800">{moderationCount}</span>}
             </Link></li>;
           })}</ul>
         </section>)}
@@ -81,8 +97,21 @@ export function AdminChrome({ children, userName }: { children: ReactNode; userN
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <Link href="/" className="hidden items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:inline-flex">Ver sitio <ExternalLink size={15} /></Link>
-          <span className="hidden max-w-48 truncate text-sm text-slate-600 lg:block" title={userName}>{userName}</span>
-          <button onClick={signOut} disabled={signingOut} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">{signingOut ? "Saliendo…" : "Salir"}</button>
+          <details className="group relative">
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 [&::-webkit-details-marker]:hidden">
+              <span className="hidden max-w-40 truncate font-medium sm:block" title={userName}>{userName}</span>
+              <span className="sm:hidden">Cuenta</span>
+              <ChevronDown size={15} className="shrink-0 text-slate-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="absolute right-0 top-full z-40 mt-2 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+              <div className="min-w-0 px-2 py-2">
+                <p className="truncate text-sm font-semibold text-slate-900" title={userName}>{userName}</p>
+                <p className="mt-0.5 text-xs text-slate-500">{userRole === "admin" ? "Administrador" : userRole}</p>
+              </div>
+              <div className="my-1 border-t border-slate-100" />
+              <button onClick={signOut} disabled={signingOut} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-60"><LogOut size={16} aria-hidden="true" />{signingOut ? "Cerrando sesión…" : "Cerrar sesión"}</button>
+            </div>
+          </details>
         </div>
       </header>
       {signOutError && <p role="alert" className="border-b border-rose-200 bg-rose-50 px-6 py-2 text-sm text-rose-800">{signOutError}</p>}

@@ -342,7 +342,7 @@ export async function replyToReviewAction(formData: FormData) {
 
 export async function moderateProviderAction(formData: FormData) {
   const session = await requireAdmin("/admin/moderacion");
-  const parsed = z.object({ id: uuid, decision: z.enum(["approve", "reject", "suspend"]), admin_notes: z.string().trim().max(1000), estado: z.string().optional(), q: z.string().optional(), pagina: z.string().optional() }).safeParse({ id: formString(formData, "provider_id"), decision: formString(formData, "decision"), admin_notes: formString(formData, "admin_notes"), estado: formString(formData, "estado"), q: formString(formData, "q"), pagina: formString(formData, "pagina") });
+  const parsed = z.object({ id: uuid, decision: z.enum(["approve", "reject", "suspend"]), admin_notes: z.string().trim().max(1000), estado: z.enum(["pending", "approved", "rejected", "suspended"]).optional(), q: z.string().max(100).optional(), pagina: z.string().regex(/^\d{1,6}$/).optional(), categoria: uuid.optional(), ubicacion: uuid.optional(), orden: z.enum(["antiguas", "recientes"]).optional(), qa: z.enum(["incluir", "excluir"]).optional(), limite: z.enum(["10", "25", "50"]).optional() }).safeParse({ id: formString(formData, "provider_id"), decision: formString(formData, "decision"), admin_notes: formString(formData, "admin_notes"), estado: formString(formData, "estado") || undefined, q: formString(formData, "q") || undefined, pagina: formString(formData, "pagina") || undefined, categoria: formString(formData, "categoria") || undefined, ubicacion: formString(formData, "ubicacion") || undefined, orden: formString(formData, "orden") || undefined, qa: formString(formData, "qa") || undefined, limite: formString(formData, "limite") || undefined });
   if (!parsed.success) redirect("/admin/moderacion?error=validation");
   const { data: applied, error } = await session.supabase.rpc("admin_moderate_provider", { p_provider_id: parsed.data.id, p_decision: parsed.data.decision, p_admin_notes: parsed.data.admin_notes });
   if (error) redirect("/admin/moderacion?error=save");
@@ -362,25 +362,36 @@ export async function moderateProviderAction(formData: FormData) {
   if (["pending", "approved", "rejected", "suspended"].includes(parsed.data.estado ?? "")) params.set("estado", parsed.data.estado!);
   if (parsed.data.q) params.set("q", parsed.data.q.slice(0, 100));
   if (parsed.data.pagina && /^\d+$/.test(parsed.data.pagina)) params.set("pagina", parsed.data.pagina);
+  if (parsed.data.categoria) params.set("categoria", parsed.data.categoria);
+  if (parsed.data.ubicacion) params.set("ubicacion", parsed.data.ubicacion);
+  if (parsed.data.orden) params.set("orden", parsed.data.orden);
+  if (parsed.data.qa) params.set("qa", parsed.data.qa);
+  if (parsed.data.limite) params.set("limite", parsed.data.limite);
   params.set("actualizado", "1");
   redirect(`/admin/moderacion?${params.toString()}`);
 }
 
 export async function moderateReviewAction(formData: FormData) {
   const session = await requireAdmin("/admin/moderacion");
-  const parsed = z.object({ id: uuid, visible: z.enum(["true", "false"]), resena_q: z.string().optional(), resena_estado: z.string().optional(), resena_pagina: z.string().optional(), estado: z.string().optional(), pagina: z.string().optional(), q: z.string().optional() }).safeParse({ id: formString(formData, "review_id"), visible: formString(formData, "visible"), resena_q: formString(formData, "resena_q"), resena_estado: formString(formData, "resena_estado"), resena_pagina: formString(formData, "resena_pagina"), estado: formString(formData, "estado"), pagina: formString(formData, "pagina"), q: formString(formData, "q") });
-  if (!parsed.success) redirect("/admin/moderacion?error=validation");
+  const returnCandidate = formString(formData, "return_to");
+  const returnTo = returnCandidate === "/admin/resenas" ? "/admin/resenas" : "/admin/moderacion";
+  const parsed = z.object({ id: uuid, visible: z.enum(["true", "false"]), return_to: z.enum(["/admin/resenas", "/admin/moderacion"]).optional(), resena_q: z.string().max(120).optional(), resena_proveedor_q: z.string().max(100).optional(), resena_estado: z.enum(["", "visible", "hidden"]).optional(), resena_pagina: z.string().regex(/^\d{1,6}$/).optional(), resena_limite: z.enum(["10", "25", "50"]).optional(), resena_rating: z.enum(["", "1", "2", "3", "4", "5"]).optional(), resena_orden: z.enum(["recientes", "antiguas", "mayor_calificacion", "menor_calificacion"]).optional(), resena_proveedor: uuid.optional(), resena_qa: z.enum(["incluir", "excluir"]).optional(), estado: z.string().max(20).optional(), pagina: z.string().regex(/^\d{1,6}$/).optional(), q: z.string().max(100).optional() }).safeParse({ id: formString(formData, "review_id"), visible: formString(formData, "visible"), return_to: returnTo, resena_q: formString(formData, "resena_q") || undefined, resena_proveedor_q: formString(formData, "resena_proveedor_q") || undefined, resena_estado: formString(formData, "resena_estado"), resena_pagina: formString(formData, "resena_pagina") || undefined, resena_limite: formString(formData, "resena_limite") || undefined, resena_rating: formString(formData, "resena_rating"), resena_orden: formString(formData, "resena_orden") || undefined, resena_proveedor: formString(formData, "resena_proveedor") || undefined, resena_qa: formString(formData, "resena_qa") || undefined, estado: formString(formData, "estado") || undefined, pagina: formString(formData, "pagina") || undefined, q: formString(formData, "q") || undefined });
+  if (!parsed.success) redirect(`${returnTo}?error=validation`);
   const visible = parsed.data.visible === "true";
   const { data: applied, error } = await session.supabase.rpc("admin_moderate_review", { p_review_id: parsed.data.id, p_visible: visible });
   if (error) redirect("/admin/moderacion?error=save");
   if (!applied) redirect("/admin/moderacion?error=review");
-  revalidatePath("/admin/moderacion"); revalidatePath("/");
+  revalidatePath("/admin/moderacion"); revalidatePath("/admin/resenas"); revalidatePath("/");
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries({ estado: parsed.data.estado, q: parsed.data.q, pagina: parsed.data.pagina, resena_q: parsed.data.resena_q, resena_estado: parsed.data.resena_estado, resena_pagina: parsed.data.resena_pagina })) {
-    if (value && (key !== "pagina" && key !== "resena_pagina" || /^\d+$/.test(value))) params.set(key, value.slice(0, 100));
+  if (returnTo === "/admin/resenas") {
+    for (const [key, value] of Object.entries({ resena_q: parsed.data.resena_q, resena_proveedor_q: parsed.data.resena_proveedor_q, resena_estado: parsed.data.resena_estado || undefined, resena_pagina: parsed.data.resena_pagina, resena_limite: parsed.data.resena_limite, resena_rating: parsed.data.resena_rating || undefined, resena_orden: parsed.data.resena_orden, resena_proveedor: parsed.data.resena_proveedor, resena_qa: parsed.data.resena_qa })) if (value) params.set(key, value.slice(0, 120));
+  } else {
+    for (const [key, value] of Object.entries({ estado: parsed.data.estado, q: parsed.data.q, pagina: parsed.data.pagina, resena_q: parsed.data.resena_q, resena_estado: parsed.data.resena_estado, resena_pagina: parsed.data.resena_pagina })) {
+      if (value && (key !== "pagina" && key !== "resena_pagina" || /^\d+$/.test(value))) params.set(key, value.slice(0, 100));
+    }
   }
   params.set("actualizado", "1");
-  redirect(`/admin/moderacion?${params.toString()}`);
+  redirect(`${returnTo}?${params.toString()}`);
 }
 
 export async function approveLaunchActivationAction(formData: FormData) {
