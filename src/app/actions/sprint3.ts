@@ -18,14 +18,17 @@ function isValidCompanyRut(value: string) {
   return (remainder === 11 ? "0" : remainder === 10 ? "K" : String(remainder)) === match[2];
 }
 const profilePath = "/cuenta";
-const providerPath = "/panel";
+const providerPath = "/panel/ficha";
+const providerServicesPath = "/panel/servicios";
+const providerQuotesPath = "/panel/cotizaciones";
+const providerReviewsPath = "/panel/resenas";
 
 function slugify(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 70);
 }
 
-async function ownProvider() {
-  const session = await requireUser("/panel");
+async function ownProvider(nextPath = providerPath) {
+  const session = await requireUser(nextPath);
   const { data: provider } = await session.supabase.from("providers").select("id, owner_id, business_name, slug").eq("owner_id", session.user.id).maybeSingle();
   if (!provider) redirect("/registro-proveedor");
   return { ...session, provider };
@@ -159,7 +162,8 @@ export async function updateProviderAction(formData: FormData) {
   }).eq("id", session.provider.id).eq("owner_id", session.user.id);
   if (error) redirect(`${providerPath}?error=save#ficha`);
   revalidatePath(providerPath);
-  revalidatePath(`/proveedor`);
+  revalidatePath("/panel");
+  revalidatePath(`/proveedor/${session.provider.slug}`);
   redirect(`${providerPath}?actualizado=ficha#ficha`);
 }
 
@@ -223,6 +227,7 @@ export async function uploadProviderPhotoAction(formData: FormData) {
     redirect(`${providerPath}?error=photo#portafolio`);
   }
   revalidatePath(providerPath);
+  revalidatePath("/panel");
   redirect(`${providerPath}?actualizado=foto#portafolio`);
 }
 
@@ -250,6 +255,8 @@ export async function deleteProviderPhotoAction(formData: FormData) {
   // but never a database row pointing to a missing file.
   await session.supabase.storage.from("portfolio").remove([photo.storage_path]);
   revalidatePath(providerPath);
+  revalidatePath("/panel");
+  revalidatePath(`/proveedor/${session.provider.slug}`);
   redirect(`${providerPath}?actualizado=foto#portafolio`);
 }
 
@@ -268,11 +275,13 @@ export async function setProviderPhotoCoverAction(formData: FormData) {
     redirect(`${providerPath}?error=photo#portafolio`);
   }
   revalidatePath(providerPath);
+  revalidatePath("/panel");
+  revalidatePath(`/proveedor/${session.provider.slug}`);
   redirect(`${providerPath}?actualizado=foto#portafolio`);
 }
 
 export async function addProviderServiceAction(formData: FormData) {
-  const session = await ownProvider();
+  const session = await ownProvider(providerServicesPath);
   const parsed = z.object({
     title: z.string().trim().min(2).max(120), description: z.string().trim().max(800),
     pricing_type: z.enum(["from_price", "on_site_quote", "monthly_plan"]),
@@ -282,62 +291,81 @@ export async function addProviderServiceAction(formData: FormData) {
     pricing_type: formString(formData, "pricing_type"),
     reference_price: formString(formData, "reference_price") ? Number(formString(formData, "reference_price")) : null,
   });
-  if (!parsed.success) redirect(`${providerPath}?error=service#servicios`);
+  if (!parsed.success) redirect(`${providerServicesPath}?error=service`);
   const { error } = await session.supabase.from("provider_services").insert({
     provider_id: session.provider.id, title: parsed.data.title, description: parsed.data.description || null,
     pricing_type: parsed.data.pricing_type, reference_price: parsed.data.reference_price,
   });
-  if (error) redirect(`${providerPath}?error=service#servicios`);
-  revalidatePath(providerPath);
-  redirect(`${providerPath}?actualizado=servicio#servicios`);
+  if (error) redirect(`${providerServicesPath}?error=service`);
+  revalidatePath(providerServicesPath);
+  revalidatePath("/panel");
+  revalidatePath(`/proveedor/${session.provider.slug}`);
+  redirect(`${providerServicesPath}?actualizado=servicio`);
 }
 
 export async function deleteProviderServiceAction(formData: FormData) {
-  const session = await ownProvider();
+  const session = await ownProvider(providerServicesPath);
   const id = uuid.safeParse(formString(formData, "service_id"));
-  if (!id.success) redirect(`${providerPath}?error=service#servicios`);
+  if (!id.success) redirect(`${providerServicesPath}?error=service`);
   const { error } = await session.supabase.from("provider_services").delete().eq("id", id.data).eq("provider_id", session.provider.id);
-  if (error) redirect(`${providerPath}?error=service#servicios`);
-  revalidatePath(providerPath);
-  redirect(`${providerPath}?actualizado=servicio#servicios`);
+  if (error) redirect(`${providerServicesPath}?error=service`);
+  revalidatePath(providerServicesPath);
+  revalidatePath("/panel");
+  revalidatePath(`/proveedor/${session.provider.slug}`);
+  redirect(`${providerServicesPath}?actualizado=servicio`);
 }
 
 export async function updateProviderServiceAction(formData: FormData) {
-  const session = await ownProvider();
+  const session = await ownProvider(providerServicesPath);
   const parsed = z.object({
     id: uuid, title: z.string().trim().min(2).max(120), description: z.string().trim().max(800),
     pricing_type: z.enum(["from_price", "on_site_quote", "monthly_plan"]),
     reference_price: z.preprocess((value) => value === null || value === "" ? null : Number(value), z.number().int().min(0).max(100_000_000).nullable()),
   }).safeParse({ id: formString(formData, "service_id"), title: formString(formData, "title"), description: formString(formData, "description"), pricing_type: formString(formData, "pricing_type"), reference_price: formString(formData, "reference_price") });
-  if (!parsed.success) redirect(`${providerPath}?error=service#servicios`);
+  if (!parsed.success) redirect(`${providerServicesPath}?error=service`);
   const { error } = await session.supabase.from("provider_services").update({ title: parsed.data.title, description: parsed.data.description || null, pricing_type: parsed.data.pricing_type, reference_price: parsed.data.reference_price }).eq("id", parsed.data.id).eq("provider_id", session.provider.id);
-  if (error) redirect(`${providerPath}?error=service#servicios`);
-  revalidatePath(providerPath);
-  redirect(`${providerPath}?actualizado=servicio#servicios`);
+  if (error) redirect(`${providerServicesPath}?error=service`);
+  revalidatePath(providerServicesPath);
+  revalidatePath("/panel");
+  revalidatePath(`/proveedor/${session.provider.slug}`);
+  redirect(`${providerServicesPath}?actualizado=servicio`);
 }
 
 export async function updateQuoteStatusAction(formData: FormData) {
-  const session = await ownProvider();
-  const parsed = z.object({ id: uuid, status: z.enum(["new", "in_progress", "answered", "closed"]) }).safeParse({ id: formString(formData, "quote_id"), status: formString(formData, "status") });
-  if (!parsed.success) redirect(`${providerPath}?error=quote#cotizaciones`);
+  const session = await ownProvider(providerQuotesPath);
+  const parsed = z.object({ id: uuid, status: z.enum(["new", "in_progress", "answered", "closed"]), q: z.string().max(100).optional(), estado: z.enum(["", "new", "in_progress", "answered", "closed"]).optional(), pagina: z.string().regex(/^\d{1,6}$/).optional(), limite: z.enum(["10", "25", "50"]).optional() }).safeParse({ id: formString(formData, "quote_id"), status: formString(formData, "status"), q: formString(formData, "q") || undefined, estado: formString(formData, "estado"), pagina: formString(formData, "pagina") || undefined, limite: formString(formData, "limite") || undefined });
+  if (!parsed.success) redirect(`${providerQuotesPath}?error=quote`);
   const { data: quote } = await session.supabase.from("b2b_quotes").select("requester_email").eq("id", parsed.data.id).eq("provider_id", session.provider.id).maybeSingle();
   const { error } = await session.supabase.from("b2b_quotes").update({ status: parsed.data.status, updated_at: new Date().toISOString() }).eq("id", parsed.data.id).eq("provider_id", session.provider.id);
-  if (error) redirect(`${providerPath}?error=quote#cotizaciones`);
+  if (error) redirect(`${providerQuotesPath}?error=quote`);
   if (quote?.requester_email) await sendQuoteUpdate(quote.requester_email, session.provider.business_name, parsed.data.status);
-  revalidatePath(providerPath);
-  redirect(`${providerPath}?actualizado=cotizacion#cotizaciones`);
+  revalidatePath(providerQuotesPath);
+  revalidatePath("/panel");
+  const params = new URLSearchParams({ actualizado: "cotizacion" });
+  if (parsed.data.q) params.set("q", parsed.data.q);
+  if (parsed.data.estado) params.set("estado", parsed.data.estado);
+  if (parsed.data.pagina) params.set("pagina", parsed.data.pagina);
+  if (parsed.data.limite) params.set("limite", parsed.data.limite);
+  redirect(`${providerQuotesPath}?${params.toString()}`);
 }
 
 export async function replyToReviewAction(formData: FormData) {
-  const session = await ownProvider();
-  const parsed = z.object({ id: uuid, provider_reply: z.string().trim().min(2).max(1200) }).safeParse({ id: formString(formData, "review_id"), provider_reply: formString(formData, "provider_reply") });
-  if (!parsed.success) redirect(`${providerPath}?error=review#resenas`);
+  const session = await ownProvider(providerReviewsPath);
+  const parsed = z.object({ id: uuid, provider_reply: z.string().trim().min(2).max(1200), q: z.string().max(100).optional(), rating: z.enum(["", "1", "2", "3", "4", "5"]).optional(), orden: z.enum(["recientes", "antiguas"]).optional(), pagina: z.string().regex(/^\d{1,6}$/).optional(), limite: z.enum(["10", "25", "50"]).optional() }).safeParse({ id: formString(formData, "review_id"), provider_reply: formString(formData, "provider_reply"), q: formString(formData, "q") || undefined, rating: formString(formData, "rating"), orden: formString(formData, "orden") || undefined, pagina: formString(formData, "pagina") || undefined, limite: formString(formData, "limite") || undefined });
+  if (!parsed.success) redirect(`${providerReviewsPath}?error=review`);
   const { data: review } = await session.supabase.from("reviews").select("author_id").eq("id", parsed.data.id).eq("provider_id", session.provider.id).maybeSingle();
   const { error } = await session.supabase.from("reviews").update({ provider_reply: parsed.data.provider_reply }).eq("id", parsed.data.id).eq("provider_id", session.provider.id);
-  if (error) redirect(`${providerPath}?error=review#resenas`);
+  if (error) redirect(`${providerReviewsPath}?error=review`);
   if (review) { try { const admin = createAdminClient(); const { data: author } = await admin.from("profiles").select("email").eq("id", review.author_id).maybeSingle(); if (author?.email) await sendReviewReply(author.email, session.provider.business_name); } catch { /* correo opcional */ } }
-  revalidatePath(providerPath);
-  redirect(`${providerPath}?actualizado=resena#resenas`);
+  revalidatePath(providerReviewsPath);
+  revalidatePath(`/proveedor/${session.provider.slug}`);
+  const params = new URLSearchParams({ actualizado: "resena" });
+  if (parsed.data.q) params.set("q", parsed.data.q);
+  if (parsed.data.rating) params.set("rating", parsed.data.rating);
+  if (parsed.data.orden) params.set("orden", parsed.data.orden);
+  if (parsed.data.pagina) params.set("pagina", parsed.data.pagina);
+  if (parsed.data.limite) params.set("limite", parsed.data.limite);
+  redirect(`${providerReviewsPath}?${params.toString()}`);
 }
 
 export async function moderateProviderAction(formData: FormData) {
