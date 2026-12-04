@@ -6,6 +6,7 @@ import { DataUnavailable, EmptyState, Field, Notice, PanelNav, SubmitButton, Tex
 import { QueryNotice } from "@/components/workspace/QueryNotice";
 import { requireUser } from "@/lib/auth/guards";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
+import { isPublicProvider } from "@/lib/queries/provider-visibility";
 
 const statusLabel: Record<string, string> = { pending: "Pendiente de verificación", approved: "Verificado", rejected: "No aprobado", suspended: "Suspendido" };
 const quoteStatuses = [["new", "Nueva"], ["in_progress", "En curso"], ["answered", "Respondida"], ["closed", "Cerrada"]];
@@ -13,7 +14,7 @@ const quoteStatuses = [["new", "Nueva"], ["in_progress", "En curso"], ["answered
 function metricCount(result: { count: number | null; error: unknown }) { return result.error ? null : result.count ?? 0; }
 function metric(label: string, value: number | string | null, detail?: string) { return <article className="rounded-lg border border-[#E2E8F0] bg-white p-5"><p className="text-sm text-[#475569]">{label}</p><p className="mt-2 text-3xl font-semibold tabular-nums text-[#0F172A]">{value ?? "—"}</p>{detail && <p className="mt-1 text-xs text-[#64748B]">{detail}</p>}</article>; }
 
-export default async function ProviderPanelPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string }> }) {
+export default async function ProviderPanelPage({ searchParams }: { searchParams: Promise<{ error?: string; actualizado?: string; registro?: string }> }) {
   const [{ supabase, user, profile }, search] = await Promise.all([requireUser("/panel"), searchParams]);
   if (profile.role === "admin") {
     return <WorkspaceFrame width="max-w-[1120px]">
@@ -37,6 +38,7 @@ export default async function ProviderPanelPage({ searchParams }: { searchParams
     provider ? supabase.from("analytics_events").select("id", { count: "exact", head: true }).eq("provider_id", provider.id).eq("event_type", "quote_sent") : Promise.resolve({ count: 0, error: null }),
   ]);
   const providerData = provider;
+  const providerIsPublic = providerData ? isPublicProvider(providerData) : false;
   const photoRows = photos.data ?? [];
   const serviceRows = services.data ?? [];
   const quoteRows = quotes.data ?? [];
@@ -51,9 +53,11 @@ export default async function ProviderPanelPage({ searchParams }: { searchParams
   const updatedMessage = search.actualizado === "avatar" ? "Foto de perfil del negocio actualizada." : search.actualizado === "avatar_quitado" ? "Foto de perfil del negocio eliminada." : search.actualizado === "ficha" ? "Datos de la ficha actualizados." : search.actualizado === "foto" ? "Fotografía del portafolio actualizada." : search.actualizado ? "Cambios guardados." : null;
 
   return <WorkspaceFrame width="max-w-[1360px]">
-    <WorkspaceHeader title="Panel del proveedor" description={providerData ? `Administra la ficha de ${providerData.business_name}, sus servicios y solicitudes recibidas.` : "Consulta el estado de tu ficha de proveedor."} actions={providerData ? <Link href={`/proveedor/${providerData.slug}`} className="inline-flex items-center gap-2 rounded-md border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Ver ficha pública <ArrowUpRight size={16} /></Link> : undefined} />
+    <WorkspaceHeader title="Panel del proveedor" description={providerData ? `Administra la ficha de ${providerData.business_name}, sus servicios y solicitudes recibidas.` : "Consulta el estado de tu ficha de proveedor."} actions={providerData && providerIsPublic ? <Link href={`/proveedor/${providerData.slug}`} className="inline-flex items-center gap-2 rounded-md border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">Ver ficha pública <ArrowUpRight size={16} /></Link> : undefined} />
     {errorMessage && <QueryNotice active param="error" value={search.error} tone="error">{errorMessage}</QueryNotice>}
     {updatedMessage && <QueryNotice active param="actualizado" value={search.actualizado}>{updatedMessage}</QueryNotice>}
+    {search.registro === "creada" && <QueryNotice active param="registro" value="creada" tone="success">Tu ficha se creó correctamente y quedó enviada a revisión. Puedes completar tus fotos y servicios desde este panel; se publicará cuando el equipo la apruebe.</QueryNotice>}
+    {providerData && !providerIsPublic && search.registro !== "creada" && <Notice tone={providerData.verification_status === "pending" ? "info" : "warning"}>{providerData.verification_status === "pending" ? "Tu ficha está en revisión y todavía no aparece en el catálogo público." : providerData.verification_status === "rejected" ? "Tu ficha no está publicada. Revisa la nota de moderación o contacta al equipo para conocer los pasos siguientes." : providerData.verification_status === "suspended" ? "Tu ficha está suspendida y no aparece en el catálogo público." : "Tu ficha está aprobada, pero no está visible porque el plan o su vigencia requieren atención."} {providerData.verification_status === "approved" && <Link href="/panel/planes" className="font-semibold underline">Revisar membresía</Link>}</Notice>}
     {dataError ? <DataUnavailable>Algunas secciones no están disponibles. Confirma que la migración de permisos del Sprint 3 esté aplicada.</DataUnavailable> : null}
     {!providerData ? <EmptyState title={providerError ? "No pudimos comprobar tu ficha" : "Aún no tienes una ficha de proveedor"} href={!providerError ? "/registro-proveedor" : undefined} linkLabel={!providerError ? "Crear mi ficha" : undefined}>{providerError ? "No se pudo consultar tu ficha ahora. Inténtalo nuevamente más tarde." : "Registra tu negocio u oficio para administrar su información, fotos, servicios y solicitudes desde este panel."}</EmptyState> : <div className="flex flex-col gap-6 lg:flex-row">
       <PanelNav kind="provider" />

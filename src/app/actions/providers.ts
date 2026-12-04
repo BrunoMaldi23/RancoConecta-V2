@@ -125,5 +125,7 @@ export async function registerProviderAction(_previous: FormActionState, formDat
     return { error: "No pudimos actualizar tu perfil. Inténtalo de nuevo." };
   }
 
-  redirect(`/proveedor/${provider.slug}`);
+  // Newly created listings start as pending and are not publicly visible yet.
+  // Send the owner to their workspace instead of a public URL that correctly returns 404.
+  redirect("/panel?registro=creada");
 }
